@@ -29,4 +29,30 @@ function close(){document.getElementById('player').pause();document.getElementBy
 document.getElementById('prevEpisode').addEventListener('click',()=>{if(currentEpisodeIndex>0){currentEpisodeIndex--;renderWatch()}});
 document.getElementById('nextEpisode').addEventListener('click',()=>{if(currentEpisodeIndex<episodes.length-1){currentEpisodeIndex++;renderWatch()}});
 document.getElementById('close').addEventListener('click',close);document.getElementById('modal').addEventListener('click',e=>{if(e.target.id==='modal')close()});init();
-\nasync function loadRecommendations(current){try{const r=await fetch('/api/anime');if(!r.ok)return;const all=await r.json();const genres=String(current.genre||'').toLowerCase().split(/[,;|]/).map(x=>x.trim()).filter(Boolean);const picks=all.filter(x=>x.id!==current.id&&genres.some(g=>String(x.genre||'').toLowerCase().split(/[,;|]/).map(y=>y.trim()).includes(g))).slice(0,12);const section=document.createElement('section');section.className='section';section.innerHTML='<h2>You May Also Like</h2>'+ (picks.length?'<div class="recommendations">'+picks.map(x=>'<a class="rec-card" href="/anime.html?id='+encodeURIComponent(x.id)+'"><img loading="lazy" src="'+esc(x.poster||'')+'" alt="'+esc(x.title)+'" onerror="this.style.display=\\'none\\'"><b>'+esc(x.title)+'</b></a>').join('')+'</div>':'<p class="overview">More anime in similar genres will appear here when available.</p>');document.getElementById('content').appendChild(section);}catch(e){console.warn('Recommendations unavailable',e)}}\n</script></body></html>
+
+async function loadRecommendations(current){
+ try{
+  const r=await fetch('/api/anime');
+  if(!r.ok)return;
+  const all=await r.json();
+  const genres=String(current.genre||'').toLowerCase().split(/[,;|]/).map(x=>x.trim()).filter(Boolean);
+  const picks=all.filter(x=>x.id!==current.id&&genres.some(g=>String(x.genre||'').toLowerCase().split(/[,;|]/).map(y=>y.trim()).includes(g))).slice(0,12);
+  const section=document.createElement('section');
+  section.className='section';
+  section.innerHTML='<h2>You May Also Like</h2>';
+  if(picks.length){
+   const grid=document.createElement('div');grid.className='recommendations';
+   picks.forEach(x=>{
+    const a=document.createElement('a');a.className='rec-card';a.href='/anime.html?id='+encodeURIComponent(x.id);
+    const img=document.createElement('img');img.loading='lazy';img.src=x.poster||'';img.alt=x.title||'Anime poster';img.onerror=()=>img.style.display='none';
+    const b=document.createElement('b');b.textContent=x.title||'Untitled';
+    a.append(img,b);grid.appendChild(a);
+   });
+   section.appendChild(grid);
+  }else{
+   const p=document.createElement('p');p.className='overview';p.textContent='More anime in similar genres will appear here when available.';section.appendChild(p);
+  }
+  document.getElementById('content').appendChild(section);
+ }catch(e){console.warn('Recommendations unavailable',e)}
+}
+</script></body></html>
