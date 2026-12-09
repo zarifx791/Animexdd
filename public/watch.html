@@ -11,6 +11,27 @@
 .ad-slot-inline{margin:16px 0;display:flex;justify-content:center;overflow:hidden}
 @media(max-width:850px){.layout{grid-template-columns:1fr;padding:12px}.side{margin-top:8px}.side-list{display:grid;grid-template-columns:1fr 1fr;gap:8px}.ep-card{grid-template-columns:112px minmax(0,1fr);margin:0}.thumb{width:112px}}
 @media(max-width:520px){.title{font-size:19px}.side-list{grid-template-columns:1fr}.ep-card{grid-template-columns:124px minmax(0,1fr)}.thumb{width:124px}.top{padding:0 13px}.ad-slot-banner{display:none}}
+
+/* Premium player layout inspired by modern streaming platforms */
+body{background:radial-gradient(ellipse at 50% -18%,#2a1a3b 0%,#0a0911 48%)!important}
+.top{height:66px;background:#0b0a12eF;border-bottom-color:#ffffff1c}
+.brand{letter-spacing:-1px}.layout{padding-top:24px;gap:26px}
+.screen{border-radius:17px;border:1px solid #ffffff22;box-shadow:0 18px 55px #0008;aspect-ratio:16/9}
+.title{font-size:clamp(22px,3vw,30px);letter-spacing:-.7px;margin:20px 0 8px}
+.channel{padding:12px 0 16px;border-bottom:1px solid #ffffff17}
+.avatar{background:linear-gradient(135deg,#8054c6,#c15baf);box-shadow:0 6px 20px #0006}
+.pill{background:linear-gradient(110deg,#9564df,#c15baf);color:white}
+.actions{margin:16px 0 20px}.action{border-radius:12px;padding:10px 16px;background:#191622;border-color:#ffffff22}.action:disabled{opacity:.4;cursor:not-allowed}
+.description{border-radius:15px;background:#14121d;border-color:#ffffff18;line-height:1.7}
+.side{position:sticky;top:14px;align-self:start;max-height:calc(100vh - 90px);overflow:auto;padding:16px;border:1px solid #ffffff1b;border-radius:18px;background:#111019}
+.side h2{font-size:18px;letter-spacing:-.3px;margin-bottom:14px}
+.ep-card{grid-template-columns:124px minmax(0,1fr);padding:7px;border-radius:13px;border-color:#ffffff17;background:#171520;transition:border-color .15s,background .15s}
+.ep-card.active{border-color:#b58bea;background:#251b32;box-shadow:inset 3px 0 #b58bea}
+.thumb{width:124px;border-radius:9px;aspect-ratio:16/9}
+.ep-meta b{font-size:13px}.badge{color:#c8a6f5}
+.ep-meta small{font-size:10px}
+@media(max-width:850px){.layout{padding:14px}.side{position:static;max-height:none;padding:14px}.side-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.ep-card{grid-template-columns:112px minmax(0,1fr)}}
+@media(max-width:520px){.layout{padding:10px;gap:18px}.screen{border-radius:11px}.title{font-size:20px;margin-top:14px}.side-list{grid-template-columns:1fr}.ep-card{grid-template-columns:124px minmax(0,1fr)}.thumb{width:124px}.top{height:58px}}
 </style></head><body>
 <header class="top"><a class="brand" href="/">Anime<span>xd</span></a><a id="gallery" class="back" href="/">← Anime Gallery</a></header>
 <main class="layout"><section class="main"><div class="screen" id="screen"><div class="empty">Loading player…</div></div>
@@ -54,7 +75,7 @@ function renderPlayer(){const e=eps[current];if(!e)return;document.getElementByI
 const url=e.videoUrl||'';const screen=document.getElementById('screen');if(e.videoMode==='embed'){screen.innerHTML='<iframe src="'+esc(url)+'" title="'+esc(e.title||'Episode player')+'" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>';}else{screen.innerHTML='<video controls playsinline preload="metadata" src="'+esc(url)+'"></video>';}
 history.replaceState(null,'','/watch.html?id='+encodeURIComponent(animeId)+'&ep='+encodeURIComponent(e.id));document.title=(e.title||'Episode')+' — '+anime.title+' | Animexd';renderList();}
 function renderList(){document.getElementById('count').textContent='('+eps.length+')';document.getElementById('episodes').innerHTML=eps.map((e,i)=>'<article class="ep-card '+(i===current?'active':'')+'"><button data-ep="'+i+'"><img class="thumb" loading="lazy" src="'+esc(thumbFor(e,i))+'" alt="" onerror="this.src=\'/assets/episode-placeholder.jpg\';this.onerror=null"></button><button class="ep-meta" data-ep="'+i+'"><span class="badge">EPISODE '+String(i+1).padStart(2,'0')+'</span><b>'+esc(e.title||('Episode '+(i+1)))+'</b><small>'+(i===current?'▶ Now playing':'Watch episode')+'</small></button></article>').join('');document.querySelectorAll('[data-ep]').forEach(b=>b.addEventListener('click',()=>{current=Number(b.dataset.ep);renderPlayer();window.scrollTo({top:0,behavior:'smooth'});}));}
-async function init(){try{if(!animeId||!episodeId)throw Error('Anime or episode link is missing.');const r=await fetch('/api/anime/'+encodeURIComponent(animeId));const data=await r.json();if(!r.ok)throw Error(data.error||'Anime not found.');anime=data;eps=data.episodes||[];current=eps.findIndex(e=>e.id===episodeId);if(current<0)throw Error('Episode not found.');document.getElementById('gallery').href='/anime.html?id='+encodeURIComponent(animeId);renderPlayer();}catch(e){document.getElementById('screen').innerHTML='<div class="empty">'+esc(e.message)+'</div>';}}
+async function init(){try{if(!animeId||!episodeId)throw Error('Anime or episode link is missing.');const r=await fetch('/api/anime/'+encodeURIComponent(animeId));const data=await r.json();if(!r.ok)throw Error(data.error||'Anime not found.');anime=data;eps=data.episodes||[];current=eps.findIndex(e=>e.id===episodeId);if(current<0)throw Error('Episode not found.');document.getElementById('gallery').href='/anime.html?id='+encodeURIComponent(animeId);document.getElementById('gallery').textContent='← '+data.title+' details';renderPlayer();}catch(e){document.getElementById('screen').innerHTML='<div class="empty">'+esc(e.message)+'</div>';}}
 document.getElementById('prev').addEventListener('click',()=>{if(current>0){current--;renderPlayer();}});document.getElementById('next').addEventListener('click',()=>{if(current<eps.length-1){current++;renderPlayer();}});
 document.getElementById('share').addEventListener('click',async()=>{if(navigator.share){try{await navigator.share({title:document.title,url:location.href})}catch(_){}}else{await navigator.clipboard?.writeText(location.href);alert('Link copied');}});
 document.getElementById('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(location.href);alert('Link copied');}catch(_){alert(location.href);}});
