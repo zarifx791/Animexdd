@@ -125,6 +125,107 @@ app.get('/api/anime/:id', async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+
+async function presentMovie(row) {
+  return {
+    id: row.id, title: row.title, poster: await publicUrl(row.poster),
+    overview: row.overview || '', year: row.year || '', genre: row.genre || '',
+    duration: row.duration || '', videoUrl: await publicUrl(row.video_url),
+    videoProvider: row.video_provider || 'other', videoMode: row.video_mode || 'embed',
+    published: row.published !== false, createdAt: row.created_at
+  };
+}
+
+app.get('/api/movies', async (_req, res, next) => {
+  try {
+    const { data, error } = await supabase.from('movies').select('*')
+      .eq('published', true).order('created_at', { ascending: false });
+    if (error) throw error;
+    res.json(await Promise.all((data || []).map(presentMovie)));
+  } catch (e) { next(e); }
+});
+
+app.get('/api/movies/:id', async (req, res, next) => {
+  try {
+    const { data, error } = await supabase.from('movies').select('*')
+      .eq('id', req.params.id).eq('published', true).maybeSingle();
+    if (error) throw error;
+    if (!data) return res.status(404).json({ error: 'Movie not found.' });
+    res.json(await presentMovie(data));
+  } catch (e) { next(e); }
+});
+
+app.get('/api/admin/movies', adminOnly, async (_req, res, next) => {
+  try {
+    const { data, error } = await supabase.from('movies').select('*').order('created_at', { ascending: false });
+    if (error) throw error;
+    res.json(await Promise.all((data || []).map(presentMovie)));
+  } catch (e) { next(e); }
+});
+
+app.post('/api/admin/movies', adminOnly, imageUpload.single('posterFile'), async (req, res, next) => {
+  try {
+    const title = String(req.body.title || '').trim();
+    const videoUrl = String(req.body.videoUrl || '').trim();
+    if (!title) return res.status(400).json({ error: 'Movie title is required.' });
+    if (!videoUrl.startsWith('https://')) return res.status(400).json({ error: 'Use an authorized HTTPS video or embed URL.' });
+    const id = newId();
+    let poster = String(req.body.poster || '').trim().slice(0, 1000);
+    if (req.file) poster = await uploadObject(req.file, 'movies/' + id + '/poster');
+    const row = {
+      id, title: title.slice(0, 160), poster,
+      overview: String(req.body.overview || '').trim().slice(0, 3000),
+      year: String(req.body.year || '').trim().slice(0, 10),
+      genre: String(req.body.genre || '').trim().slice(0, 300),
+      duration: String(req.body.duration || '').trim().slice(0, 40),
+      video_url: videoUrl, video_provider: String(req.body.videoProvider || 'other').slice(0, 30),
+      video_mode: req.body.videoMode === 'direct' ? 'direct' : 'embed',
+      published: req.body.published !== 'false'
+    };
+    const { data, error } = await supabase.from('movies').insert(row).select().single();
+    if (error) throw error;
+    res.json(await presentMovie(data));
+  } catch (e) { next(e); }
+});
+
+app.patch('/api/admin/movies/:id', adminOnly, async (req, res, next) => {
+  try {
+    const update = {};
+    const limits = { title: 160, overview: 3000, year: 10, genre: 300, duration: 40, poster: 1000, videoProvider: 30 };
+    for (const key of ['title', 'overview', 'year', 'genre', 'duration', 'poster']) {
+      if (typeof req.body[key] === 'string') update[key] = req.body[key].trim().slice(0, limits[key]);
+    }
+    if (typeof req.body.videoUrl === 'string') {
+      const url = req.body.videoUrl.trim();
+      if (!url.startsWith('https://')) return res.status(400).json({ error: 'Use an authorized HTTPS video or embed URL.' });
+      update.video_url = url;
+      update.video_provider = String(req.body.videoProvider || 'other').slice(0, 30);
+      update.video_mode = req.body.videoMode === 'direct' ? 'direct' : 'embed';
+    }
+    if (typeof req.body.published === 'boolean') update.published = req.body.published;
+    if (update.title !== undefined && !update.title) return res.status(400).json({ error: 'Movie title is required.' });
+    const { data, error } = await supabase.from('movies').update(update).eq('id', req.params.id).select().maybeSingle();
+    if (error) throw error;
+    if (!data) return res.status(404).json({ error: 'Movie not found.' });
+    res.json(await presentMovie(data));
+  } catch (e) { next(e); }
+});
+
+app.delete('/api/admin/movies/:id', adminOnly, async (req, res, next) => {
+  try {
+    const { data: item, error: findError } = await supabase.from('movies').select('poster').eq('id', req.params.id).maybeSingle();
+    if (findError) throw findError;
+    if (!item) return res.status(404).json({ error: 'Movie not found.' });
+    if (item.poster?.startsWith('storage://')) {
+      const { error: storageError } = await supabase.storage.from(BUCKET).remove([item.poster.slice('storage://'.length)]);
+      if (storageError) console.error('Movie poster cleanup failed:', storageError.message);
+    }
+    const { error } = await supabase.from('movies').delete().eq('id', req.params.id);
+    if (error) throw error;
+    res.json({ ok: true });
+  } catch (e) { next(e); }
+});
+
 app.post('/api/admin/anime', adminOnly,
   imageUpload.fields([{ name: 'posterFile', maxCount: 1 }, { name: 'screenshotFiles', maxCount: 8 }]),
   async (req, res, next) => {
