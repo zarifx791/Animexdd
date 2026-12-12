@@ -110,6 +110,10 @@ async function handle(message) {
   if (!message?.text || !message.chat?.id) return;
   const chatId = message.chat.id;
   const actorId = message.from?.id;
+  const rawCommand = message.text.trim().split(/\s+/)[0].split('@')[0].toLowerCase();
+  if (rawCommand === '/myid') {
+    return send(chatId, 'Your Telegram ID: ' + String(actorId) + '\nAdd this number to TELEGRAM_ADMIN_IDS in Render.');
+  }
   if (!allowedIds.has(String(actorId))) {
     await send(chatId, 'This bot is private. Your Telegram account is not authorized.');
     return;
@@ -123,6 +127,8 @@ async function handle(message) {
         '/newjob Anime Name — full anime, automatic approved providers\n' +
         '/newseason SeasonNumber Anime Name — one season\n' +
         '/manual Anime Name | https://approved-host/... — manual source\n' +
+        '/both Anime Name | https://approved-host/... — approved providers + manual source\n' +
+        '/myid — show your numeric Telegram ID for the private admin allowlist\n' +
         '/status — latest jobs\n/status JOB_ID — one job\n' +
         '/pause JOB_ID\n/resume JOB_ID\n/cancel JOB_ID\n\n' +
         'Jobs start in Approval Mode. No episode is published automatically by this first version.');
@@ -133,10 +139,10 @@ async function handle(message) {
       if (!Number.isInteger(season) || season < 1 || season > 99) return send(chatId, 'Usage: /newseason 2 Anime Name');
       return createJob(chatId, actorId, args.slice(1).join(' '), 'season', season, 'automatic', null);
     }
-    if (command === '/manual') {
+    if (command === '/manual' || command === '/both') {
       const parts = message.text.slice(commandRaw.length).trim().split('|');
-      if (parts.length !== 2) return send(chatId, 'Usage: /manual Anime Name | https://approved-host/path');
-      return createJob(chatId, actorId, parts[0], 'full_anime', null, 'manual', parts[1].trim());
+      if (parts.length !== 2) return send(chatId, 'Usage: /' + command.slice(1) + ' Anime Name | https://approved-host/path');
+      return createJob(chatId, actorId, parts[0], 'full_anime', null, command === '/both' ? 'both' : 'manual', parts[1].trim());
     }
     if (command === '/status') return status(chatId, args[0]);
     if (['/pause', '/resume', '/cancel'].includes(command)) return setJobStatus(chatId, actorId, args[0], command.slice(1));
