@@ -31,3 +31,38 @@ test('creates an embed candidate without claiming it is verified', () => {
   assert.equal(candidate.videoMode, 'embed');
   assert.equal(candidate.validationStatus, 'needs_review');
 });
+
+test('searches AniList metadata without adult titles', async () => {
+  let request;
+  const fakeFetch = async (url, options) => {
+    request = { url, options };
+    return {
+      ok: true,
+      json: async () => ({ data: { Page: { media: [{
+        id: 21, title: { english: 'Example Anime', romaji: 'Example' },
+        episodes: 12, seasonYear: 2024, format: 'TV', status: 'FINISHED'
+      }] } } })
+    };
+  };
+  const { searchAnime, ANILIST_API } = require('../bot/providers/aniembed');
+  const results = await searchAnime('Example Anime', fakeFetch);
+  assert.equal(request.url, ANILIST_API);
+  assert.match(request.options.body, /isAdult: false/);
+  assert.equal(results[0].anilistId, 21);
+  assert.equal(results[0].episodeCount, 12);
+});
+
+test('builds episode candidates for batches and leaves them unverified', () => {
+  const { buildEpisodeCandidates } = require('../bot/providers/aniembed');
+  const items = buildEpisodeCandidates({ anilistId: 21, title: 'Example Anime', episodeCount: 205 });
+  assert.equal(items.length, 205);
+  assert.equal(items[0].episodeNumber, 1);
+  assert.equal(items[204].episodeNumber, 205);
+  assert.equal(items[0].validationStatus, 'needs_review');
+});
+
+test('requires a selected AniList match and bounded batch size', () => {
+  const { buildEpisodeCandidates } = require('../bot/providers/aniembed');
+  assert.throws(() => buildEpisodeCandidates({ anilistId: 21, title: 'Example', episodeCount: 600 }), /split the job/);
+  assert.throws(() => buildEpisodeCandidates({ anilistId: 21, title: 'Example', episodeCount: null }), /confirmed episode count/);
+});
