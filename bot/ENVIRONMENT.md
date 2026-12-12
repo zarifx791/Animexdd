@@ -18,3 +18,14 @@ Use two separate Render Background Worker services from this repository/branch:
 - Queue worker start command: `npm run uploader-worker`
 
 Provider safety foundation:\n- `bot/provider-registry.js` starts with an empty registry. An adapter must be explicitly registered with a confirmed permission flag and an exact hostname allowlist.\n- `bot/url-safety.js` validates HTTPS URLs and rejects local/private/reserved destinations. DNS results must be checked again immediately before any future outbound fetch; do not treat the initial parse as sufficient.\n- No provider is enabled by default, and no source discovery or outbound URL fetching is implemented yet.\n\nDo not deploy this branch to the live Animexd web service. The worker remains a read-only queue monitor until provider adapters and the approval workflow are reviewed and implemented.
+
+
+Initial provider records:
+- AnimeHD (animahd.com)
+- AniEmbed (aniembed.se)
+
+The migration records these as owner-confirmed but leaves both disabled until their
+provider-specific documented adapters are implemented and tested. The Telegram
+/providers command reports the configured provider state. Existing job commands
+select source mode: /newjob for automatic, /manual for manual, and /both for
+automatic plus a supplied manual URL. Discovery is not implemented by this scaffold.
