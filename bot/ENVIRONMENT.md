@@ -29,3 +29,10 @@ provider-specific documented adapters are implemented and tested. The Telegram
 /providers command reports the configured provider state. Existing job commands
 select source mode: /newjob for automatic, /manual for manual, and /both for
 automatic plus a supplied manual URL. Discovery is not implemented by this scaffold.
+
+
+Current adapter progress:
+- AniEmbed: title lookup uses AniList public metadata search; after a result is selected, the adapter can build embed candidates for numbered episodes (up to 500 per batch). Candidates are always marked `needs_review`; this does not verify that each embed is playable.
+- AnimeHD: allowlist record only. No documented public API/integration contract was found, so automatic discovery remains disabled until the provider supplies supported details.
+- The queue worker is still a read-only monitor. The new adapter is not yet wired into job processing or publishing, and no live service has been deployed.
+- Manual URLs from permission-confirmed provider hosts are accepted independently of the automatic `enabled` flag; automatic discovery still requires an enabled adapter.
