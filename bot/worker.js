@@ -19,7 +19,7 @@ const db = createClient(url, key, { auth: { persistSession: false, autoRefreshTo
 const registry = createConfiguredProviderRegistry();
 let stopping = false;
 
-const normalizeTitle = value => String(value || '').toLocaleLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, ' ').trim();
+const normalizeTitle = value => String(value || '').toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const makeId = () => 'cand_' + crypto.randomUUID().replace(/-/g, '');
 
 function exactTitleMatch(matches, requestedTitle) {
@@ -62,7 +62,7 @@ async function processJob(job) {
 
   if (job.source_mode === 'manual' || job.source_mode === 'both') {
     const manual = parsePublicHttpsUrl(job.manual_source_url);
-    const host = manual.hostname.toLowerCase().replace(/\\.$/, '');
+    const host = manual.hostname.toLowerCase().replace(/\.$/, '');
     const { data: approved, error } = await db.from('uploader_providers')
       .select('id,allowed_hosts').eq('permission_confirmed', true);
     if (error) throw error;
