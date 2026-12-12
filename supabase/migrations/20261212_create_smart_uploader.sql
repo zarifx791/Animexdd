@@ -121,19 +121,20 @@ comment on table public.uploader_audit_events is
 
 
 -- Initial provider records supplied by the project owner.
--- Permission is recorded as user-confirmed; providers remain disabled until
--- their documented discovery adapters are implemented and tested.
+-- Permission is recorded as user-confirmed. AniEmbed is enabled for candidate
+-- generation only; generated embed URLs still require admin review.
 insert into public.uploader_providers
   (id, name, adapter_key, allowed_hosts, enabled, permission_confirmed, notes)
 values
   ('animehd', 'AnimeHD', 'animehd', array['animahd.com'], false, true,
    'Owner-confirmed permission. Adapter pending documented access-method review and tests.'),
-  ('aniembed', 'AniEmbed', 'aniembed', array['aniembed.se'], false, true,
-   'Owner-confirmed permission. Adapter pending documented access-method review and tests.')
+  ('aniembed', 'AniEmbed', 'aniembed', array['aniembed.se'], true, true,
+   'Owner-confirmed permission. Generates documented embed candidates; playback is not verified and approval is required.')
 on conflict (id) do update set
   name = excluded.name,
   adapter_key = excluded.adapter_key,
   allowed_hosts = excluded.allowed_hosts,
   permission_confirmed = excluded.permission_confirmed,
+  enabled = excluded.enabled,
   notes = excluded.notes,
   updated_at = now();
