@@ -66,3 +66,17 @@ test('requires a selected AniList match and bounded batch size', () => {
   assert.throws(() => buildEpisodeCandidates({ anilistId: 21, title: 'Example', episodeCount: 600 }), /split the job/);
   assert.throws(() => buildEpisodeCandidates({ anilistId: 21, title: 'Example', episodeCount: null }), /confirmed episode count/);
 });
+
+test('configured registry exposes AniEmbed discovery adapter', async () => {
+  const { createConfiguredProviderRegistry } = require('../bot/providers');
+  const configured = createConfiguredProviderRegistry();
+  assert.deepEqual(configured.list(), [{ id: 'aniembed', allowedHosts: ['aniembed.se'] }]);
+  const provider = configured.get('aniembed');
+  const result = await provider.discover({
+    animeTitle: 'Example Anime',
+    anilistId: 21,
+    episodeCount: 2
+  });
+  assert.equal(result.status, 'candidates_ready_for_review');
+  assert.equal(result.candidates.length, 2);
+});
