@@ -58,7 +58,7 @@ async function createJob(chatId, actorId, title, scope, season, sourceMode, manu
       return send(chatId, 'Only a public HTTPS URL is accepted.');
     }
     const { data: providers, error } = await db.from('uploader_providers')
-      .select('id,allowed_hosts').eq('enabled', true).eq('permission_confirmed', true);
+      .select('id,allowed_hosts').eq('permission_confirmed', true);
     if (error) throw error;
     const hostAllowed = (providers || []).some(p => (p.allowed_hosts || []).some(h =>
       parsed.hostname === h || parsed.hostname.endsWith('.' + h)
