@@ -1,0 +1,168 @@
+'use strict';
+
+const { createClient } = require('@supabase/supabase-js');
+const crypto = require('crypto');
+
+const token = process.env.TELEGRAM_BOT_TOKEN;
+const allowedIds = new Set(String(process.env.TELEGRAM_ADMIN_IDS || '').split(',').map(x => x.trim()).filter(Boolean));
+const supabaseUrl = process.env.SUPABASE_URL;
+const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+if (!token || !supabaseUrl || !serviceKey || allowedIds.size === 0) {
+  console.error('Telegram bot requires TELEGRAM_BOT_TOKEN, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY and TELEGRAM_ADMIN_IDS.');
+  process.exit(1);
+}
+
+const db = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+const api = 'https://api.telegram.org/bot' + token;
+let offset = 0;
+let stopping = false;
+
+async function telegram(method, body) {
+  const response = await fetch(api + '/' + method, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body)
+  });
+  const data = await response.json();
+  if (!response.ok || !data.ok) throw new Error(data.description || 'Telegram API request failed');
+  return data.result;
+}
+
+async function send(chatId, message) {
+  return telegram('sendMessage', { chat_id: chatId, text: message, disable_web_page_preview: true });
+}
+
+function safeTitle(value) {
+  return String(value || '').trim().replace(/\s+/g, ' ').slice(0, 160);
+}
+
+function safeId(value) {
+  return /^[a-zA-Z0-9_-]{6,80}$/.test(String(value || ''));
+}
+
+async function audit(jobId, actorId, eventType, message) {
+  const { error } = await db.from('uploader_audit_events').insert({
+    job_id: jobId || null, actor_type: 'telegram', actor_id: String(actorId),
+    event_type: eventType, message
+  });
+  if (error) console.error('Audit write failed:', error.message);
+}
+
+async function createJob(chatId, actorId, title, scope, season, sourceMode, manualUrl) {
+  const animeTitle = safeTitle(title);
+  if (!animeTitle) return send(chatId, 'Anime name is required. Example: /newjob One Piece');
+  if (sourceMode !== 'automatic' && !manualUrl) return send(chatId, 'Manual mode needs a source URL.');
+  if (manualUrl) {
+    let parsed;
+    try { parsed = new URL(manualUrl); } catch { return send(chatId, 'That URL is invalid.'); }
+    if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.hostname === 'localhost') {
+      return send(chatId, 'Only a public HTTPS URL is accepted.');
+    }
+    const { data: providers, error } = await db.from('uploader_providers')
+      .select('id,allowed_hosts').eq('enabled', true).eq('permission_confirmed', true);
+    if (error) throw error;
+    const hostAllowed = (providers || []).some(p => (p.allowed_hosts || []).some(h =>
+      parsed.hostname === h || parsed.hostname.endsWith('.' + h)
+    ));
+    if (!hostAllowed) return send(chatId, 'This host is not in the approved provider allowlist yet. Add and verify it in the provider configuration first.');
+  }
+  const id = 'job_' + crypto.randomUUID().replace(/-/g, '');
+  const row = {
+    id, anime_title: animeTitle, job_scope: scope, season_number: season || null,
+    source_mode: sourceMode, manual_source_url: manualUrl || null,
+    publish_mode: 'approval', status: 'queued', requested_by: String(actorId),
+    options: { origin: 'telegram', dry_run_first: true }
+  };
+  const { error } = await db.from('uploader_jobs').insert(row);
+  if (error) throw error;
+  await audit(id, actorId, 'job_created', 'Job created from Telegram; approval mode enabled.');
+  return send(chatId, 'Job created!\nID: ' + id + '\nAnime: ' + animeTitle + '\nScope: ' +
+    (scope === 'season' ? 'Season ' + season : 'Full anime') +
+    '\nSource: ' + sourceMode + '\nMode: Approval (safe preview)\n\nDiscovery will only use configured, authorized providers.');
+}
+
+async function status(chatId, id) {
+  let query = db.from('uploader_jobs').select('id,anime_title,job_scope,season_number,source_mode,status,total_candidates,published_count,error_count,created_at')
+    .order('created_at', { ascending: false }).limit(5);
+  if (id) query = db.from('uploader_jobs').select('id,anime_title,job_scope,season_number,source_mode,status,total_candidates,published_count,error_count,created_at').eq('id', id).limit(1);
+  const { data, error } = await query;
+  if (error) throw error;
+  if (!data?.length) return send(chatId, id ? 'Job not found.' : 'No uploader jobs yet.');
+  const lines = data.map(j => j.id + '\n' + j.anime_title + ' — ' + j.status +
+    '\nCandidates: ' + j.total_candidates + ' | Published: ' + j.published_count + ' | Errors: ' + j.error_count);
+  return send(chatId, lines.join('\n\n'));
+}
+
+async function setJobStatus(chatId, actorId, id, action) {
+  if (!safeId(id)) return send(chatId, 'Please provide a valid job ID.');
+  const allowed = { pause: ['queued', 'discovering', 'validating'], resume: ['paused'], cancel: ['queued', 'paused', 'awaiting_approval', 'discovering', 'validating'] };
+  const next = { pause: 'paused', resume: 'queued', cancel: 'cancelled' }[action];
+  const { data: current, error: readError } = await db.from('uploader_jobs').select('id,status').eq('id', id).maybeSingle();
+  if (readError) throw readError;
+  if (!current) return send(chatId, 'Job not found.');
+  if (!allowed[action].includes(current.status)) return send(chatId, 'Cannot ' + action + ' a job while it is ' + current.status + '.');
+  const { error } = await db.from('uploader_jobs').update({ status: next, updated_at: new Date().toISOString() }).eq('id', id).eq('status', current.status);
+  if (error) throw error;
+  await audit(id, actorId, 'job_' + action, 'Job status changed to ' + next + ' from Telegram.');
+  return send(chatId, 'Job ' + action + ' requested. Current state: ' + next + '.');
+}
+
+async function handle(message) {
+  if (!message?.text || !message.chat?.id) return;
+  const chatId = message.chat.id;
+  const actorId = message.from?.id;
+  if (!allowedIds.has(String(actorId))) {
+    await send(chatId, 'This bot is private. Your Telegram account is not authorized.');
+    return;
+  }
+  const [commandRaw, ...args] = message.text.trim().split(/\s+/);
+  const command = commandRaw.split('@')[0].toLowerCase();
+  try {
+    if (command === '/start' || command === '/help') {
+      return send(chatId,
+        'Animexd Smart Uploader\n\n' +
+        '/newjob Anime Name — full anime, automatic approved providers\n' +
+        '/newseason SeasonNumber Anime Name — one season\n' +
+        '/manual Anime Name | https://approved-host/... — manual source\n' +
+        '/status — latest jobs\n/status JOB_ID — one job\n' +
+        '/pause JOB_ID\n/resume JOB_ID\n/cancel JOB_ID\n\n' +
+        'Jobs start in Approval Mode. No episode is published automatically by this first version.');
+    }
+    if (command === '/newjob') return createJob(chatId, actorId, args.join(' '), 'full_anime', null, 'automatic', null);
+    if (command === '/newseason') {
+      const season = Number(args[0]);
+      if (!Number.isInteger(season) || season < 1 || season > 99) return send(chatId, 'Usage: /newseason 2 Anime Name');
+      return createJob(chatId, actorId, args.slice(1).join(' '), 'season', season, 'automatic', null);
+    }
+    if (command === '/manual') {
+      const parts = message.text.slice(commandRaw.length).trim().split('|');
+      if (parts.length !== 2) return send(chatId, 'Usage: /manual Anime Name | https://approved-host/path');
+      return createJob(chatId, actorId, parts[0], 'full_anime', null, 'manual', parts[1].trim());
+    }
+    if (command === '/status') return status(chatId, args[0]);
+    if (['/pause', '/resume', '/cancel'].includes(command)) return setJobStatus(chatId, actorId, args[0], command.slice(1));
+    return send(chatId, 'Unknown command. Send /help for commands.');
+  } catch (error) {
+    console.error('Telegram command failed:', error.message || error);
+    return send(chatId, 'Could not complete that command. Check server logs or try again.');
+  }
+}
+
+async function poll() {
+  while (!stopping) {
+    try {
+      const updates = await telegram('getUpdates', { offset, timeout: 25, allowed_updates: ['message'] });
+      for (const update of updates) {
+        offset = update.update_id + 1;
+        await handle(update.message);
+      }
+    } catch (error) {
+      console.error('Telegram polling error:', error.message || error);
+      await new Promise(resolve => setTimeout(resolve, 3000));
+    }
+  }
+}
+
+process.on('SIGINT', () => { stopping = true; });
+process.on('SIGTERM', () => { stopping = true; });
+console.log('Animexd Telegram bot starting (allowlisted accounts only).');
+poll();

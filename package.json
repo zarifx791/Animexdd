@@ -4,7 +4,9 @@
   "description": "Anime episode website with private admin panel",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "bot": "node bot/telegram.js",
+    "uploader-worker": "node bot/worker.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.57.0",
