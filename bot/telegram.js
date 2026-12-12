@@ -80,6 +80,21 @@ async function createJob(chatId, actorId, title, scope, season, sourceMode, manu
     '\nSource: ' + sourceMode + '\nMode: Approval (safe preview)\n\nDiscovery will only use configured, authorized providers.');
 }
 
+async function listProviders(chatId) {
+  const { data, error } = await db.from('uploader_providers')
+    .select('id,name,allowed_hosts,enabled,permission_confirmed,notes')
+    .order('name', { ascending: true });
+  if (error) throw error;
+  if (!data?.length) return send(chatId, 'No providers are configured yet. Apply the Smart Uploader SQL migration first.');
+  const lines = data.map(provider => {
+    const state = !provider.permission_confirmed ? 'permission not confirmed' :
+      provider.enabled ? 'enabled' : 'registered, adapter/setup pending';
+    return provider.name + ' — ' + state + '\\nHosts: ' + (provider.allowed_hosts || []).join(', ');
+  });
+  return send(chatId, 'Configured providers\\n\\n' + lines.join('\\n\\n') +
+    '\\n\\nAutomatic mode searches enabled providers. Manual mode uses the URL you provide.');
+}
+
 async function status(chatId, id) {
   let query = db.from('uploader_jobs').select('id,anime_title,job_scope,season_number,source_mode,status,total_candidates,published_count,error_count,created_at')
     .order('created_at', { ascending: false }).limit(5);
@@ -144,7 +159,7 @@ async function handle(message) {
       if (parts.length !== 2) return send(chatId, 'Usage: /' + command.slice(1) + ' Anime Name | https://approved-host/path');
       return createJob(chatId, actorId, parts[0], 'full_anime', null, command === '/both' ? 'both' : 'manual', parts[1].trim());
     }
-    if (command === '/status') return status(chatId, args[0]);
+    if (command === '/providers') return listProviders(chatId);\n    if (command === '/status') return status(chatId, args[0]);
     if (['/pause', '/resume', '/cancel'].includes(command)) return setJobStatus(chatId, actorId, args[0], command.slice(1));
     return send(chatId, 'Unknown command. Send /help for commands.');
   } catch (error) {
