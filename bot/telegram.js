@@ -159,7 +159,8 @@ async function handle(message) {
       if (parts.length !== 2) return send(chatId, 'Usage: /' + command.slice(1) + ' Anime Name | https://approved-host/path');
       return createJob(chatId, actorId, parts[0], 'full_anime', null, command === '/both' ? 'both' : 'manual', parts[1].trim());
     }
-    if (command === '/providers') return listProviders(chatId);\n    if (command === '/status') return status(chatId, args[0]);
+    if (command === '/providers') return listProviders(chatId);
+    if (command === '/status') return status(chatId, args[0]);
     if (['/pause', '/resume', '/cancel'].includes(command)) return setJobStatus(chatId, actorId, args[0], command.slice(1));
     return send(chatId, 'Unknown command. Send /help for commands.');
   } catch (error) {
