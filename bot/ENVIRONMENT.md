@@ -17,4 +17,4 @@ Use two separate Render Background Worker services from this repository/branch:
 - Telegram worker start command: `npm run bot`
 - Queue worker start command: `npm run uploader-worker`
 
-Do not deploy this branch to the live Animexd web service. The first worker is intentionally a scaffold: it records queue readiness but does not discover sources or publish episodes until provider adapters are reviewed and implemented.
+Provider safety foundation:\n- `bot/provider-registry.js` starts with an empty registry. An adapter must be explicitly registered with a confirmed permission flag and an exact hostname allowlist.\n- `bot/url-safety.js` validates HTTPS URLs and rejects local/private/reserved destinations. DNS results must be checked again immediately before any future outbound fetch; do not treat the initial parse as sufficient.\n- No provider is enabled by default, and no source discovery or outbound URL fetching is implemented yet.\n\nDo not deploy this branch to the live Animexd web service. The worker remains a read-only queue monitor until provider adapters and the approval workflow are reviewed and implemented.
