@@ -89,10 +89,10 @@ async function listProviders(chatId) {
   const lines = data.map(provider => {
     const state = !provider.permission_confirmed ? 'permission not confirmed' :
       provider.enabled ? 'enabled' : 'registered, adapter/setup pending';
-    return provider.name + ' — ' + state + '\\nHosts: ' + (provider.allowed_hosts || []).join(', ');
+    return provider.name + ' — ' + state + '\nHosts: ' + (provider.allowed_hosts || []).join(', ');
   });
-  return send(chatId, 'Configured providers\\n\\n' + lines.join('\\n\\n') +
-    '\\n\\nAutomatic mode searches enabled providers. Manual mode uses the URL you provide.');
+  return send(chatId, 'Configured providers\n\n' + lines.join('\n\n') +
+    '\n\nAutomatic mode searches enabled providers. Manual mode uses the URL you provide.');
 }
 
 async function status(chatId, id) {
