@@ -8,31 +8,39 @@ Required for both services:
 
 Telegram service:
 - `TELEGRAM_BOT_TOKEN` — token from BotFather; store privately in Render.
-- `TELEGRAM_ADMIN_IDS` — comma-separated numeric Telegram user IDs allowed to control the bot. Do not use a public username as an authorization check.
+- `TELEGRAM_ADMIN_IDS` — comma-separated numeric Telegram user IDs allowed to control the bot.
 
-Worker (optional):
-- `UPLOADER_POLL_MS` — queue check interval in milliseconds; defaults to 15000.
+Worker:
+- `UPLOADER_POLL_MS` — queue polling interval; defaults to 15000.
+- `UPLOADER_BATCH_SIZE` — maximum automatic episode candidates per job; defaults to 500 and is capped at 500.
 
 Use two separate Render Background Worker services from this repository/branch:
 - Telegram worker start command: `npm run bot`
 - Queue worker start command: `npm run uploader-worker`
 
-Provider safety foundation:\n- `bot/provider-registry.js` starts with an empty registry. An adapter must be explicitly registered with a confirmed permission flag and an exact hostname allowlist.\n- `bot/url-safety.js` validates HTTPS URLs and rejects local/private/reserved destinations. DNS results must be checked again immediately before any future outbound fetch; do not treat the initial parse as sufficient.\n- No provider is enabled by default, and no source discovery or outbound URL fetching is implemented yet.\n\nDo not deploy this branch to the live Animexd web service. The worker remains a read-only queue monitor until provider adapters and the approval workflow are reviewed and implemented.
+## Provider and URL safety
 
+- `bot/provider-registry.js` requires explicit permission confirmation and exact hostname allowlists.
+- `bot/url-safety.js` rejects non-HTTPS, local, private, and reserved destinations.
+- Manual URLs are stored as review candidates only; they are not fetched by the worker.
+- AniEmbed is enabled by the migration for candidate generation. AniList metadata is used to resolve titles and episode counts; generated embed URLs are not checked for playback availability.
+- AnimeHD remains registered but disabled because no documented public integration contract was found during implementation. Add its adapter only when supported provider integration details are available.
 
-Initial provider records:
-- AnimeHD (animahd.com)
-- AniEmbed (aniembed.se)
+## Current worker behavior
 
-The migration records these as owner-confirmed but leaves both disabled until their
-provider-specific documented adapters are implemented and tested. The Telegram
-/providers command reports the configured provider state. Existing job commands
-select source mode: /newjob for automatic, /manual for manual, and /both for
-automatic plus a supplied manual URL. Discovery is not implemented by this scaffold.
+- Claims queued jobs and runs AniEmbed title discovery for automatic/both modes.
+- Exact title matches generate up to 500 numbered embed candidates. Ambiguous or missing matches are saved in job options for admin selection.
+- Season-only jobs are not expanded yet because season-to-episode mapping is not implemented.
+- Manual and both modes add the supplied URL as an unmapped review candidate; an admin must assign its episode.
+- Every candidate remains pending review. This worker does not publish to the live Animexd catalogue.
+- The queue worker and Telegram bot must be deployed as separate Render Background Workers from the feature branch. Do not deploy this branch to the live website.
 
+## Telegram commands
 
-Current adapter progress:
-- AniEmbed: title lookup uses AniList public metadata search; after a result is selected, the adapter can build embed candidates for numbered episodes (up to 500 per batch). Candidates are always marked `needs_review`; this does not verify that each embed is playable.
-- AnimeHD: allowlist record only. No documented public API/integration contract was found, so automatic discovery remains disabled until the provider supplies supported details.
-- The queue worker is still a read-only monitor. The new adapter is not yet wired into job processing or publishing, and no live service has been deployed.
-- Manual URLs from permission-confirmed provider hosts are accepted independently of the automatic `enabled` flag; automatic discovery still requires an enabled adapter.
+- `/newjob Anime Name` — full anime, automatic provider discovery.
+- `/newseason 2 Anime Name` — season job; season mapping is pending.
+- `/manual Anime Name | https://approved-host/path` — manual URL candidate.
+- `/both Anime Name | https://approved-host/path` — automatic discovery plus manual candidate.
+- `/providers`, `/status`, `/pause`, `/resume`, `/cancel`, `/myid`.
+
+Apply `supabase/migrations/20261212_create_smart_uploader.sql` in Supabase SQL Editor before running either worker. Keep all credentials private in Render environment variables.
