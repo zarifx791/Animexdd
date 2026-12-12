@@ -34,7 +34,7 @@ function parsePublicHttpsUrl(value) {
   if (url.protocol !== 'https:') throw new Error('HTTPS is required');
   if (url.username || url.password) throw new Error('URL credentials are not allowed');
   if (!ALLOWED_PORTS.has(url.port)) throw new Error('Only the default HTTPS port is allowed');
-  const hostname = url.hostname.toLowerCase().replace(/\.$/, '');
+  const hostname = url.hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
   if (!hostname || BLOCKED_HOSTNAMES.has(hostname) || hostname.endsWith('.localhost')) {
     throw new Error('Local hostnames are not allowed');
   }
@@ -48,7 +48,7 @@ function parsePublicHttpsUrl(value) {
 
 async function validatePublicHttpsUrl(value, resolver = dns) {
   const url = parsePublicHttpsUrl(value);
-  const hostname = url.hostname.replace(/\.$/, '');
+  const hostname = url.hostname.replace(/^\[|\]$/g, '').replace(/\.$/, '');
   if (net.isIP(hostname)) {
     if (isBlockedIp(hostname)) throw new Error('Private or reserved IP addresses are not allowed');
     return url;
