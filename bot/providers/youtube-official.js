@@ -85,6 +85,7 @@ async function discover({ animeTitle } = {}, fetchImpl = fetch) {
   return {
     status: 'candidates_ready_for_review',
     candidates: [...unique.values()],
+    feedsSucceeded: feeds.filter(result => result.status === 'fulfilled').length,
     notes: ['Searches only the latest public RSS uploads from the four configured official channels.', 'Older catalogue titles may not appear in the latest-upload feeds.', 'YouTube region restrictions and playback availability are not verified.', ...errors]
   };
 }
