@@ -1,19 +1,14 @@
 'use strict';
 
-const { createClient } = require('@supabase/supabase-js');
 const crypto = require('crypto');
+const db = require('./sqlite-db');
 
 const token = process.env.TELEGRAM_BOT_TOKEN;
 const allowedIds = new Set(String(process.env.TELEGRAM_ADMIN_IDS || '').split(',').map(x => x.trim()).filter(Boolean));
-const supabaseUrl = process.env.SUPABASE_URL;
-const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-
-if (!token || !supabaseUrl || !serviceKey || allowedIds.size === 0) {
-  console.error('Telegram bot requires TELEGRAM_BOT_TOKEN, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY and TELEGRAM_ADMIN_IDS.');
+if (!token || allowedIds.size === 0) {
+  console.error('Telegram bot requires TELEGRAM_BOT_TOKEN and TELEGRAM_ADMIN_IDS.');
   process.exit(1);
 }
-
-const db = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
 const api = 'https://api.telegram.org/bot' + token;
 let offset = 0;
 let stopping = false;
