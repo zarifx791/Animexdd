@@ -135,7 +135,7 @@ async function loadUploaderCandidates(){
       '<p class="hint">Status: '+escapeHtml(c.review_status)+' · Candidate: '+escapeHtml(c.id)+'</p><div class="row">'+
       (c.review_status==='published'?'<span class="pill">Published</span>':'<button class="btn" type="button" '+(!url||['invalid','unavailable','blocked','duplicate'].includes(c.validation_status)?'disabled':'')+' onclick="publishUploaderCandidate(\''+escapeHtml(c.id)+'\','+(c.episode_number===null?'null':Number(c.episode_number))+')">'+(c.review_status==='approved'?'Publish to Animexd':'Approve & Publish')+'</button>')+
       (c.review_status==='pending'?'<button class="btn danger" type="button" onclick="reviewUploaderCandidate(\''+escapeHtml(c.id)+'\',\'rejected\')">Reject</button>':'')+'</div></article>';
-    }).join(''):'<div class="reviewEmpty">No pending candidates in this job.</div>';
+    }).join(''):'<div class="reviewEmpty">No pending or approved candidates in this job.</div>';
     message('uploaderReviewStatus','Loaded '+items.length+' candidate(s). Maximum 500 shown per request.');
   }catch(e){message('uploaderReviewStatus',e.message)}
 }
