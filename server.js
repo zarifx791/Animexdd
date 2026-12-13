@@ -4,7 +4,6 @@ const multer = require('multer');
 const path = require('path');
 const crypto = require('crypto');
 const { spawn } = require('node:child_process');
-const uploaderDb = require('./bot/sqlite-db');
 const { createClient } = require('@supabase/supabase-js');
 
 const app = express();
@@ -23,6 +22,7 @@ if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
 const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
   auth: { persistSession: false, autoRefreshToken: false }
 });
+const uploaderDb = supabase;
 
 app.use(express.json({ limit: '2mb' }));
 app.use(session({
@@ -500,7 +500,6 @@ const httpServer = app.listen(PORT, () => console.log('Animexd running on port '
 function shutdown() {
   httpServer.close();
   for (const child of uploaderChildren) child.kill('SIGTERM');
-  try { uploaderDb.close(); } catch {}
 }
 process.on('SIGTERM', shutdown);
 process.on('SIGINT', shutdown);
