@@ -27,6 +27,31 @@ async function send(chatId, message) {
   return telegram('sendMessage', { chat_id: chatId, text: message, disable_web_page_preview: true });
 }
 
+const BOT_COMMANDS = [
+  { command: 'start', description: 'Open Animexd uploader menu' },
+  { command: 'help', description: 'Show all commands and help' },
+  { command: 'newjob', description: 'Create a full-anime discovery job' },
+  { command: 'newseason', description: 'Create a season discovery job' },
+  { command: 'manual', description: 'Add one approved manual source URL' },
+  { command: 'both', description: 'Use automatic and manual sources' },
+  { command: 'status', description: 'Show recent jobs or one job' },
+  { command: 'review', description: 'Review pending episode candidates' },
+  { command: 'approve', description: 'Approve one candidate for review' },
+  { command: 'reject', description: 'Reject one candidate' },
+  { command: 'providers', description: 'Show configured providers' },
+  { command: 'findanime', description: 'Search AniList and preview anime details' },
+  { command: 'createanime', description: 'Create an anime page from AniList ID' },
+  { command: 'pause', description: 'Pause a job' },
+  { command: 'resume', description: 'Resume a paused job' },
+  { command: 'cancel', description: 'Cancel a job' },
+  { command: 'myid', description: 'Show your Telegram numeric ID' }
+];
+
+async function registerBotMenu() {
+  await telegram('setMyCommands', { commands: BOT_COMMANDS });
+  console.log('Telegram command menu registered.');
+}
+
 async function sendPhoto(chatId, photo, caption) {
   return telegram('sendPhoto', { chat_id: chatId, photo, caption, disable_notification: true });
 }
@@ -297,4 +322,5 @@ async function poll() {
 process.on('SIGINT', () => { stopping = true; });
 process.on('SIGTERM', () => { stopping = true; });
 console.log('Animexd Telegram bot starting (allowlisted accounts only).');
+registerBotMenu().catch(error => console.error('Could not register Telegram command menu:', error.message || error));
 poll();
