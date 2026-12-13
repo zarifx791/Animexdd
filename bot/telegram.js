@@ -198,6 +198,7 @@ async function handle(message) {
         '/both Anime Name | https://approved-host/... — approved providers + manual source\n' +
         '/myid — show your numeric Telegram ID for the private admin allowlist\n' +
         '/status — latest jobs\n/status JOB_ID — one job\n' +
+        '/review JOB_ID — show pending candidates\n/approve CANDIDATE_ID\n/reject CANDIDATE_ID\n' +
         '/pause JOB_ID\n/resume JOB_ID\n/cancel JOB_ID\n\n' +
         'Jobs start in Approval Mode. No episode is published automatically by this first version.');
     }
