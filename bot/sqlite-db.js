@@ -13,7 +13,7 @@ sqlite.pragma('journal_mode = WAL');
 sqlite.pragma('foreign_keys = ON');
 sqlite.pragma('busy_timeout = 5000');
 
-sqlite.exec(\`
+sqlite.exec(`
 CREATE TABLE IF NOT EXISTS uploader_providers (
   id TEXT PRIMARY KEY, name TEXT NOT NULL, adapter_key TEXT NOT NULL UNIQUE,
   allowed_hosts TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 0,
@@ -51,15 +51,15 @@ CREATE TABLE IF NOT EXISTS uploader_audit_events (
   message TEXT NOT NULL DEFAULT '', details TEXT NOT NULL DEFAULT '{}', created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
 CREATE INDEX IF NOT EXISTS uploader_audit_job_created_idx ON uploader_audit_events(job_id, created_at);
-\`);
+`);
 
 const now = new Date().toISOString();
-const seed = sqlite.prepare(\`INSERT INTO uploader_providers
+const seed = sqlite.prepare(`INSERT INTO uploader_providers
 (id,name,adapter_key,allowed_hosts,enabled,permission_confirmed,notes,created_at,updated_at)
 VALUES (@id,@name,@adapter_key,@allowed_hosts,@enabled,@permission_confirmed,@notes,@created_at,@updated_at)
 ON CONFLICT(id) DO UPDATE SET name=excluded.name, adapter_key=excluded.adapter_key,
 allowed_hosts=excluded.allowed_hosts, permission_confirmed=excluded.permission_confirmed,
-notes=excluded.notes, updated_at=excluded.updated_at\`);
+notes=excluded.notes, updated_at=excluded.updated_at`);
 seed.run({ id:'animehd', name:'AnimeHD', adapter_key:'animehd', allowed_hosts:JSON.stringify(['animahd.com']),
   enabled:0, permission_confirmed:1, notes:'Owner-confirmed permission. Automatic adapter pending supported integration details.',
   created_at:now, updated_at:now });
