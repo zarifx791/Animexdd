@@ -155,10 +155,16 @@ class Query {
         const keys=Object.keys(this.values||{});
         const sets=keys.map(k=>quoteIdentifier(k)+' = ?').join(',');
         const vals=keys.map(k=>encodeValue(k,this.values[k]));
-        const info=sqlite.prepare('UPDATE '+this.table+' SET '+sets+where).run(...vals,...params);
-        if (this.returning && info.changes) {
-          const rows=sqlite.prepare('SELECT * FROM '+this.table+where).all(...params).map(decodeRow);
-          data=rows.length?rows:null;
+        if (this.returning) {
+          const rows=sqlite.prepare('UPDATE '+this.table+' SET '+sets+where+' RETURNING *').all(...vals,...params).map(decodeRow);
+          data=rows.length ? rows.map(row => {
+            if (this.columns === '*') return row;
+            const selected = {};
+            for (const column of this.columns.split(',').map(value => value.trim())) selected[column] = row[column];
+            return selected;
+          }) : null;
+        } else {
+          sqlite.prepare('UPDATE '+this.table+' SET '+sets+where).run(...vals,...params);
         }
       } else if (this.action === 'delete') {
         const info=sqlite.prepare('DELETE FROM '+this.table+where).run(...params);

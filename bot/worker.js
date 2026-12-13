@@ -3,6 +3,7 @@
 const crypto = require('node:crypto');
 const { createConfiguredProviderRegistry } = require('./providers');
 const { parsePublicHttpsUrl } = require('./url-safety');
+const youtubeOfficial = require('./providers/youtube-official');
 
 const pollMs = Math.max(5000, Number(process.env.UPLOADER_POLL_MS || 15000));
 const batchSize = Math.min(500, Math.max(1, Number(process.env.UPLOADER_BATCH_SIZE || 500)));
@@ -58,42 +59,62 @@ async function processJob(job) {
     const { data: approved, error } = await db.from('uploader_providers')
       .select('id,allowed_hosts').eq('permission_confirmed', true);
     if (error) throw error;
-    const provider = (approved || []).find(p => (p.allowed_hosts || [])
+    let provider = (approved || []).find(p => (p.allowed_hosts || [])
       .some(h => host === h || host.endsWith('.' + h)));
+    let sourceUrl = manual.toString();
+    let metadata = { source: 'manual', requiresEpisodeMapping: true };
+    if (host === 'youtube.com' || host === 'www.youtube.com' || host === 'm.youtube.com' || host === 'youtu.be') {
+      const videoId = youtubeOfficial.parseVideoId(sourceUrl);
+      if (!videoId || !(await youtubeOfficial.isOfficialVideo(videoId))) {
+        throw new Error('This YouTube video was not found in the latest RSS uploads of the configured official channels.');
+      }
+      provider = (approved || []).find(p => p.id === 'youtube-official');
+      if (!provider) throw new Error('Official YouTube provider is not configured in uploader_providers.');
+      sourceUrl = 'https://www.youtube.com/embed/' + videoId;
+      metadata = { source: 'manual-official-youtube', youtubeVideoId: videoId, requiresEpisodeMapping: true };
+    }
     if (!provider) throw new Error('Manual source host is not in the permission-confirmed allowlist');
     rows.push(toCandidateRow(job, {
       providerId: provider.id, episodeNumber: null,
       episodeTitle: 'Manual source — episode mapping required',
-      languageLabel: 'Unspecified', sourceUrl: manual.toString(),
+      languageLabel: 'Unspecified', sourceUrl,
       sourceHost: host, videoMode: 'embed', validationStatus: 'needs_review',
-      metadata: { source: 'manual', requiresEpisodeMapping: true }
+      metadata
     }));
     notes.push('Manual URL added for review; episode mapping is required.');
   }
 
   if (job.source_mode === 'automatic' || job.source_mode === 'both') {
     const { data: enabled, error } = await db.from('uploader_providers')
-      .select('id,adapter_key').eq('enabled', true).eq('permission_confirmed', true);
+      .select('id,name,adapter_key').eq('enabled', true).eq('permission_confirmed', true);
     if (error) throw error;
-    const active = (enabled || []).some(p => p.id === 'aniembed' && p.adapter_key === 'aniembed');
-    if (!active) {
+    const activeProviders = enabled || [];
+    if (!activeProviders.length) {
       notes.push('No automatic adapter is enabled in uploader_providers.');
     } else if (job.job_scope === 'season') {
-      notes.push('Season mapping is not available yet; no full-series episodes were generated.');
+      notes.push('Season-specific filtering is not available yet; no season candidates were generated.');
     } else {
-      const adapter = registry.get('aniembed');
-      const search = await adapter.discover({ animeTitle: job.anime_title });
-      const exact = exactTitleMatch(search.matches, job.anime_title);
-      if (exact.length !== 1) {
-        options.discoveryMatches = search.matches;
-        options.discoveryNeedsSelection = true;
-        notes.push(exact.length ? 'Multiple exact title matches need admin selection.' : 'No exact title match; admin selection is required.');
-      } else {
-        const selected = exact[0];
-        options.selectedAnime = selected;
-        if (!Number.isSafeInteger(Number(selected.episodeCount)) || selected.episodeCount < 1 || selected.episodeCount > batchSize) {
-          notes.push('Episode count is unknown or exceeds batch size; split or review this job.');
-        } else {
+      for (const provider of activeProviders) {
+        const adapter = registry.get(provider.adapter_key);
+        if (!adapter) {
+          notes.push('No code adapter is registered for provider: ' + provider.id);
+          continue;
+        }
+        if (provider.adapter_key === 'aniembed') {
+          const search = await adapter.discover({ animeTitle: job.anime_title });
+          const exact = exactTitleMatch(search.matches, job.anime_title);
+          if (exact.length !== 1) {
+            options.discoveryMatches = search.matches;
+            options.discoveryNeedsSelection = true;
+            notes.push(exact.length ? 'AniEmbed: multiple exact title matches need admin selection.' : 'AniEmbed: no exact title match; admin selection is required.');
+            continue;
+          }
+          const selected = exact[0];
+          options.selectedAnime = selected;
+          if (!Number.isSafeInteger(Number(selected.episodeCount)) || selected.episodeCount < 1 || selected.episodeCount > batchSize) {
+            notes.push('AniEmbed: episode count is unknown or exceeds batch size; split or review this job.');
+            continue;
+          }
           const built = await adapter.discover({
             animeTitle: selected.title, anilistId: selected.anilistId,
             episodeCount: selected.episodeCount,
@@ -102,10 +123,18 @@ async function processJob(job) {
           for (const candidate of built.candidates) {
             rows.push(toCandidateRow(job, {
               ...candidate,
-              metadata: { anilistId: selected.anilistId, animeTitle: selected.title }
+              metadata: { ...(candidate.metadata || {}), anilistId: selected.anilistId, animeTitle: selected.title }
             }));
           }
-          notes.push('Generated ' + built.candidates.length + ' documented embed URLs; playback availability is not verified.');
+          notes.push('AniEmbed generated ' + built.candidates.length + ' documented embed URLs; playback availability is not verified.');
+        } else {
+          const found = await adapter.discover({ animeTitle: job.anime_title });
+          if (provider.adapter_key === 'youtube-official' && found.feedsSucceeded === 0) {
+            throw new Error('All configured official YouTube channel feeds failed; no discovery result could be verified.');
+          }
+          for (const candidate of found.candidates || []) rows.push(toCandidateRow(job, candidate));
+          notes.push(...(found.notes || []));
+          notes.push(provider.name + ': found ' + (found.candidates || []).length + ' official-channel candidate(s).');
         }
       }
     }
