@@ -41,7 +41,7 @@ const DETAIL_QUERY = `query ($id: Int) {
 }`;
 
 function cleanText(value, max = 3000) {
-  return String(value || '').replace(/<[^>]*>/g, ' ').replace(/\\s+/g, ' ').trim().slice(0, max);
+  return String(value || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 }
 
 function mapAnime(item) {
