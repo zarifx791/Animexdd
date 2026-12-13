@@ -78,7 +78,7 @@ async function discover({ animeTitle } = {}, fetchImpl = fetch) {
     }
     for (const item of result.value) {
       const title = normalize(item.episodeTitle);
-      if (title.includes(query)) candidates.push(item);
+      if (title.includes(query) && item.episodeNumber !== null) candidates.push(item);
     }
   });
   const unique = new Map(candidates.map(item => [item.metadata.youtubeVideoId, item]));
