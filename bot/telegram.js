@@ -107,6 +107,59 @@ async function status(chatId, id) {
   return send(chatId, lines.join('\n\n'));
 }
 
+async function reviewQueue(chatId, jobId) {
+  if (!safeId(jobId)) return send(chatId, 'Usage: /review JOB_ID');
+  const { data: job, error: jobError } = await db.from('uploader_jobs')
+    .select('id,anime_title,status,total_candidates').eq('id', jobId).maybeSingle();
+  if (jobError) throw jobError;
+  if (!job) return send(chatId, 'Job not found.');
+  const { data, error } = await db.from('uploader_candidates')
+    .select('id,episode_number,episode_title,language_label,source_host,source_url,validation_status')
+    .eq('job_id', jobId).eq('review_status', 'pending')
+    .order('episode_number', { ascending: true }).limit(8);
+  if (error) throw error;
+  if (!data?.length) return send(chatId, job.anime_title + ': no pending candidates. Job status: ' + job.status);
+  const lines = data.map((c, i) =>
+    (i + 1) + '. Episode ' + (c.episode_number ?? 'unmapped') +
+    (c.episode_title ? ' — ' + c.episode_title : '') +
+    '\n' + (c.language_label || 'Language unknown') + ' | ' + c.source_host +
+    '\n' + c.source_url +
+    '\nID: ' + c.id + ' | Check: ' + c.validation_status
+  );
+  return send(chatId, 'Approval Queue — ' + job.anime_title +
+    '\nPending shown: ' + data.length + ' (max 8 per view)' +
+    '\n\n' + lines.join('\n\n') +
+    '\n\nApprove: /approve CANDIDATE_ID' +
+    '\nReject: /reject CANDIDATE_ID' +
+    '\nReview next batch with /review ' + jobId +
+    '\nApproval only records your review; it does not publish episodes.');
+}
+
+async function reviewCandidate(chatId, actorId, candidateId, decision) {
+  if (!/^cand_[a-f0-9]{32}$/.test(String(candidateId || ''))) {
+    return send(chatId, 'Invalid candidate ID. Copy the full ID from /review JOB_ID.');
+  }
+  const { data: candidate, error: readError } = await db.from('uploader_candidates')
+    .select('id,job_id,episode_number,source_host,review_status')
+    .eq('id', candidateId).maybeSingle();
+  if (readError) throw readError;
+  if (!candidate) return send(chatId, 'Candidate not found.');
+  if (candidate.review_status !== 'pending') return send(chatId, 'Already reviewed: ' + candidate.review_status);
+  const next = decision === 'approve' ? 'approved' : 'rejected';
+  const { data: changed, error } = await db.from('uploader_candidates')
+    .update({ review_status: next, updated_at: new Date().toISOString() })
+    .eq('id', candidateId).eq('review_status', 'pending')
+    .select('id').maybeSingle();
+  if (error) throw error;
+  if (!changed) return send(chatId, 'This candidate was already reviewed by another action.');
+  await audit(candidate.job_id, actorId, 'candidate_' + next,
+    'Candidate ' + candidateId + ' marked ' + next + '; no publishing was performed.');
+  return send(chatId, 'Candidate ' + next.toUpperCase() +
+    '\nEpisode: ' + (candidate.episode_number ?? 'unmapped') +
+    '\nSource: ' + candidate.source_host +
+    '\nNo episode was published.');
+}
+
 async function setJobStatus(chatId, actorId, id, action) {
   if (!safeId(id)) return send(chatId, 'Please provide a valid job ID.');
   const allowed = { pause: ['queued', 'discovering', 'validating'], resume: ['paused'], cancel: ['queued', 'paused', 'awaiting_approval', 'discovering', 'validating'] };
@@ -159,7 +212,7 @@ async function handle(message) {
       if (parts.length !== 2) return send(chatId, 'Usage: /' + command.slice(1) + ' Anime Name | https://approved-host/path');
       return createJob(chatId, actorId, parts[0], 'full_anime', null, command === '/both' ? 'both' : 'manual', parts[1].trim());
     }
-    if (command === '/providers') return listProviders(chatId);
+    if (command === '/providers') return listProviders(chatId);\n    if (command === '/review') return reviewQueue(chatId, args[0]);\n    if (command === '/approve' || command === '/reject') return reviewCandidate(chatId, actorId, args[0], command.slice(1));
     if (command === '/status') return status(chatId, args[0]);
     if (['/pause', '/resume', '/cancel'].includes(command)) return setJobStatus(chatId, actorId, args[0], command.slice(1));
     return send(chatId, 'Unknown command. Send /help for commands.');
