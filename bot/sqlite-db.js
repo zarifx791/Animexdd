@@ -18,7 +18,7 @@ CREATE TABLE IF NOT EXISTS uploader_providers (
   id TEXT PRIMARY KEY, name TEXT NOT NULL, adapter_key TEXT NOT NULL UNIQUE,
   allowed_hosts TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 0,
   permission_confirmed INTEGER NOT NULL DEFAULT 0, notes TEXT NOT NULL DEFAULT '',
-  created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
 CREATE TABLE IF NOT EXISTS uploader_jobs (
   id TEXT PRIMARY KEY, anime_title TEXT NOT NULL, anime_series_id TEXT,
@@ -48,7 +48,7 @@ CREATE TABLE IF NOT EXISTS uploader_audit_events (
   id INTEGER PRIMARY KEY AUTOINCREMENT, job_id TEXT REFERENCES uploader_jobs(id) ON DELETE SET NULL,
   candidate_id TEXT REFERENCES uploader_candidates(id) ON DELETE SET NULL,
   actor_type TEXT NOT NULL, actor_id TEXT, event_type TEXT NOT NULL,
-  message TEXT NOT NULL DEFAULT '', details TEXT NOT NULL DEFAULT '{}', created_at TEXT NOT NULL
+  message TEXT NOT NULL DEFAULT '', details TEXT NOT NULL DEFAULT '{}', created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
 CREATE INDEX IF NOT EXISTS uploader_audit_job_created_idx ON uploader_audit_events(job_id, created_at);
 \`);
