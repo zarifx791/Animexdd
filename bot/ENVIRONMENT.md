@@ -34,7 +34,7 @@ The existing Animexd website still uses Supabase for its current anime catalogue
 - Season-only jobs are not expanded yet because season-to-episode mapping is not implemented.
 - Manual and both modes add the supplied URL as an unmapped review candidate; an admin must assign its episode.
 - Every candidate remains pending review. This worker does not publish to the live Animexd catalogue.
-- The queue worker and Telegram bot must be deployed as separate Render Background Workers from the feature branch. Do not deploy this branch to the live website.
+- Run the website, Telegram bot, worker, and approval dashboard on the same single Render Web Service so they share one SQLite file. Enable `RUN_UPLOADER_BOT=true` and `RUN_UPLOADER_WORKER=true`, attach a Persistent Disk, and set `UPLOADER_SQLITE_PATH=/var/data/animexd-uploader.sqlite`. Do not deploy this feature branch to the live website until reviewed and approved.
 
 ## Telegram commands
 
@@ -50,6 +50,6 @@ The existing Animexd website still uses Supabase for its current anime catalogue
 - It lists recent jobs, then shows up to 100 pending candidates for the selected job.
 - Admins can open each HTTPS source in a new tab and mark candidates approved or rejected.
 - Approval is a review decision only; no candidate is inserted into the public `episodes` table or published by this dashboard.
-- The dashboard APIs are protected by the existing admin session and use the server-side Supabase service-role key. Never expose that key in browser code.
+- The dashboard APIs are protected by the existing admin session and read/write the same local SQLite database as the Telegram bot and worker. The main Animexd catalogue and media storage still use the existing Supabase connection; only the Smart Uploader queue database is SQLite.
 
 Do not apply the old Smart Uploader Supabase migration for this SQLite setup. The SQLite schema and initial provider records are created automatically when the server, bot, or worker first starts. Keep all credentials private in Render environment variables.
