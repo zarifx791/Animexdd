@@ -2,6 +2,7 @@
 
 const crypto = require('crypto');
 const db = require('./supabase-db');
+const anilist = require('./providers/anilist-metadata');
 
 const token = process.env.TELEGRAM_BOT_TOKEN;
 const allowedIds = new Set(String(process.env.TELEGRAM_ADMIN_IDS || '').split(',').map(x => x.trim()).filter(Boolean));
@@ -24,6 +25,60 @@ async function telegram(method, body) {
 
 async function send(chatId, message) {
   return telegram('sendMessage', { chat_id: chatId, text: message, disable_web_page_preview: true });
+}
+
+async function sendPhoto(chatId, photo, caption) {
+  return telegram('sendPhoto', { chat_id: chatId, photo, caption, disable_notification: true });
+}
+
+function metadataCaption(anime) {
+  const lines = [
+    anime.title,
+    anime.year ? 'Year: ' + anime.year : '',
+    anime.format ? 'Format: ' + anime.format : '',
+    anime.episodeCount ? 'Episodes: ' + anime.episodeCount : 'Episodes: unknown',
+    anime.genre ? 'Genres: ' + anime.genre : '',
+    anime.studio ? 'Studio: ' + anime.studio : '',
+    anime.overview ? 'Story: ' + anime.overview.slice(0, 320) : '',
+    '',
+    'AniList ID: ' + anime.anilistId,
+    'To create this anime page: /createanime ' + anime.anilistId
+  ].filter(Boolean);
+  return lines.join('\n').slice(0, 1000);
+}
+
+async function findAnimeMetadata(chatId, query) {
+  const matches = await anilist.searchAnime(query);
+  if (!matches.length) return send(chatId, 'No anime matches found on AniList. Try another title.');
+  await send(chatId, 'AniList found ' + matches.length + ' result(s). Review the poster and details below. Nothing is added to Animexd until you send /createanime ANILIST_ID.');
+  for (const anime of matches) {
+    const caption = metadataCaption(anime);
+    if (anime.poster) {
+      try { await sendPhoto(chatId, anime.poster, caption); }
+      catch (error) { await send(chatId, caption + '\nPoster preview could not be loaded by Telegram.'); }
+    } else {
+      await send(chatId, caption + '\nNo poster was supplied by AniList; this result cannot be created yet.');
+    }
+  }
+}
+
+async function createAnimeFromMetadata(chatId, actorId, anilistId) {
+  const anime = await anilist.getAnimeDetails(anilistId);
+  if (!anime.poster) return send(chatId, 'AniList did not provide a poster for this title. No anime page was created.');
+  const { data: existing, error: lookupError } = await db.from('anime_series')
+    .select('id,title').eq('title', anime.title).limit(1);
+  if (lookupError) throw lookupError;
+  if (existing?.length) return send(chatId, 'This anime page already exists: ' + existing[0].title + '\nID: ' + existing[0].id);
+  const row = anilist.toAnimeSeriesRow(anime, 'anime_' + crypto.randomUUID().replace(/-/g, ''));
+  const { data, error } = await db.from('anime_series').insert(row).select('id,title').single();
+  if (error) throw error;
+  await db.from('uploader_audit_events').insert({
+    actor_type: 'telegram', actor_id: String(actorId), event_type: 'anime_metadata_created',
+    message: 'Anime page created from AniList metadata.',
+    details: { animeSeriesId: data.id, anilistId: anime.anilistId, title: anime.title }
+  });
+  return send(chatId, 'Anime page created successfully!\n' + data.title + '\nSeries ID: ' + data.id +
+    '\nPoster, story, year, genre and studio were added.\nNext: use /newjob ' + anime.title + ' to discover episode candidates.');
 }
 
 function safeTitle(value) {
@@ -187,6 +242,8 @@ async function handle(message) {
     if (command === '/start' || command === '/help') {
       return send(chatId,
         'Animexd Smart Uploader\n\n' +
+        '/findanime Anime Name — search AniList and preview posters/details\n' +
+        '/createanime ANILIST_ID — create anime page after preview\n' +
         '/newjob Anime Name — full anime, automatic approved providers\n' +
         '/newseason SeasonNumber Anime Name — one season\n' +
         '/manual Anime Name | https://approved-host/... — manual source\n' +
@@ -197,6 +254,8 @@ async function handle(message) {
         '/pause JOB_ID\n/resume JOB_ID\n/cancel JOB_ID\n\n' +
         'Jobs start in Approval Mode. No episode is published automatically by this first version.');
     }
+    if (command === '/findanime') return findAnimeMetadata(chatId, args.join(' '));
+    if (command === '/createanime') return createAnimeFromMetadata(chatId, actorId, args[0]);
     if (command === '/newjob') return createJob(chatId, actorId, args.join(' '), 'full_anime', null, 'automatic', null);
     if (command === '/newseason') {
       const season = Number(args[0]);
