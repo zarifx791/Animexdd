@@ -1,7 +1,7 @@
 'use strict';
 
 const crypto = require('crypto');
-const db = require('./sqlite-db');
+const db = require('./supabase-db');
 
 const token = process.env.TELEGRAM_BOT_TOKEN;
 const allowedIds = new Set(String(process.env.TELEGRAM_ADMIN_IDS || '').split(',').map(x => x.trim()).filter(Boolean));
