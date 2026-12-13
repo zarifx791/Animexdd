@@ -86,7 +86,7 @@ async function processJob(job) {
 
   if (job.source_mode === 'automatic' || job.source_mode === 'both') {
     const { data: enabled, error } = await db.from('uploader_providers')
-      .select('id,adapter_key').eq('enabled', true).eq('permission_confirmed', true);
+      .select('id,name,adapter_key').eq('enabled', true).eq('permission_confirmed', true);
     if (error) throw error;
     const activeProviders = enabled || [];
     if (!activeProviders.length) {
