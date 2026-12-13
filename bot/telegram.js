@@ -214,7 +214,8 @@ async function handle(message) {
       return createJob(chatId, actorId, parts[0], 'full_anime', null, command === '/both' ? 'both' : 'manual', parts[1].trim());
     }
     if (command === '/providers') return listProviders(chatId);
-    if (command === '/review') return reviewQueue(chatId, args[0]);\n    if (command === '/approve' || command === '/reject') return reviewCandidate(chatId, actorId, args[0], command.slice(1));
+    if (command === '/review') return reviewQueue(chatId, args[0]);
+    if (command === '/approve' || command === '/reject') return reviewCandidate(chatId, actorId, args[0], command.slice(1));
     if (command === '/status') return status(chatId, args[0]);
     if (['/pause', '/resume', '/cancel'].includes(command)) return setJobStatus(chatId, actorId, args[0], command.slice(1));
     return send(chatId, 'Unknown command. Send /help for commands.');
