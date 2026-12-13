@@ -70,7 +70,10 @@ test('requires a selected AniList match and bounded batch size', () => {
 test('configured registry exposes AniEmbed discovery adapter', async () => {
   const { createConfiguredProviderRegistry } = require('../bot/providers');
   const configured = createConfiguredProviderRegistry();
-  assert.deepEqual(configured.list(), [{ id: 'aniembed', allowedHosts: ['aniembed.se'] }]);
+  assert.deepEqual(configured.list(), [
+    { id: 'aniembed', allowedHosts: ['aniembed.se'] },
+    { id: 'youtube-official', allowedHosts: ['youtube.com', 'youtu.be'] }
+  ]);
   const provider = configured.get('aniembed');
   const result = await provider.discover({
     animeTitle: 'Example Anime',
