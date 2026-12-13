@@ -41,6 +41,14 @@ Use two separate Render Background Worker services from this repository/branch:
 - `/newseason 2 Anime Name` — season job; season mapping is pending.
 - `/manual Anime Name | https://approved-host/path` — manual URL candidate.
 - `/both Anime Name | https://approved-host/path` — automatic discovery plus manual candidate.
-- `/providers`, `/status`, `/pause`, `/resume`, `/cancel`, `/myid`.
+- `/providers`, `/status`, `/review JOB_ID`, `/approve CANDIDATE_ID`, `/reject CANDIDATE_ID`, `/pause`, `/resume`, `/cancel`, `/myid`.
+
+## Private web approval dashboard
+
+- The existing private admin page adds a Smart Uploader Approval Queue panel after login.
+- It lists recent jobs, then shows up to 100 pending candidates for the selected job.
+- Admins can open each HTTPS source in a new tab and mark candidates approved or rejected.
+- Approval is a review decision only; no candidate is inserted into the public `episodes` table or published by this dashboard.
+- The dashboard APIs are protected by the existing admin session and use the server-side Supabase service-role key. Never expose that key in browser code.
 
 Apply `supabase/migrations/20261212_create_smart_uploader.sql` in Supabase SQL Editor before running either worker. Keep all credentials private in Render environment variables.
