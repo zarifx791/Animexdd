@@ -3,6 +3,8 @@ const session = require('express-session');
 const multer = require('multer');
 const path = require('path');
 const crypto = require('crypto');
+const { spawn } = require('node:child_process');
+const uploaderDb = require('./bot/sqlite-db');
 const { createClient } = require('@supabase/supabase-js');
 
 const app = express();
@@ -368,10 +370,10 @@ app.delete('/api/admin/episodes/:id', adminOnly, async (req, res, next) => {
 });
 
 
-// Smart Uploader review endpoints — admin session required; approval never publishes.
+// Smart Uploader review endpoints use local SQLite; approval never publishes.
 app.get('/api/admin/uploader/jobs', adminOnly, async (_req, res, next) => {
   try {
-    const { data, error } = await supabase.from('uploader_jobs')
+    const { data, error } = await uploaderDb.from('uploader_jobs')
       .select('id,anime_title,job_scope,season_number,source_mode,status,total_candidates,created_at')
       .order('created_at', { ascending: false }).limit(50);
     if (error) throw error;
@@ -381,7 +383,7 @@ app.get('/api/admin/uploader/jobs', adminOnly, async (_req, res, next) => {
 
 app.get('/api/admin/uploader/jobs/:jobId/candidates', adminOnly, async (req, res, next) => {
   try {
-    const { data, error } = await supabase.from('uploader_candidates')
+    const { data, error } = await uploaderDb.from('uploader_candidates')
       .select('id,job_id,episode_number,episode_title,language_label,source_url,source_host,video_mode,validation_status,review_status,metadata,created_at')
       .eq('job_id', req.params.jobId).eq('review_status', 'pending')
       .order('episode_number', { ascending: true }).limit(100);
@@ -400,13 +402,13 @@ app.patch('/api/admin/uploader/candidates/:candidateId', adminOnly, async (req, 
     if (!['approved', 'rejected'].includes(decision)) {
       return res.status(400).json({ error: 'Decision must be approved or rejected.' });
     }
-    const { data, error } = await supabase.from('uploader_candidates')
+    const { data, error } = await uploaderDb.from('uploader_candidates')
       .update({ review_status: decision, updated_at: new Date().toISOString() })
       .eq('id', candidateId).eq('review_status', 'pending')
       .select('id,job_id,episode_number,source_host,review_status').maybeSingle();
     if (error) throw error;
     if (!data) return res.status(409).json({ error: 'Candidate not found or already reviewed.' });
-    const { error: auditError } = await supabase.from('uploader_audit_events').insert({
+    const { error: auditError } = await uploaderDb.from('uploader_audit_events').insert({
       job_id: data.job_id, candidate_id: data.id, actor_type: 'admin',
       actor_id: 'web-admin', event_type: 'candidate_' + decision,
       message: 'Candidate marked ' + decision + ' from the private web admin. No publishing was performed.'
@@ -482,4 +484,23 @@ app.use((err, _req, res, _next) => {
   const status = err instanceof multer.MulterError ? 400 : 500;
   res.status(status).json({ error: err.message || 'Request failed.' });
 });
-app.listen(PORT, () => console.log('Animexd running on port ' + PORT));
+const uploaderChildren = [];
+function startUploaderChild(script, enabled) {
+  if (!enabled) return;
+  const child = spawn(process.execPath, [path.join(__dirname, script)], {
+    cwd: __dirname, env: process.env, stdio: 'inherit'
+  });
+  uploaderChildren.push(child);
+  child.on('exit', code => console.error(script + ' exited with code ' + code));
+}
+startUploaderChild('bot/telegram.js', process.env.RUN_UPLOADER_BOT === 'true');
+startUploaderChild('bot/worker.js', process.env.RUN_UPLOADER_WORKER === 'true');
+
+const httpServer = app.listen(PORT, () => console.log('Animexd running on port ' + PORT));
+function shutdown() {
+  httpServer.close();
+  for (const child of uploaderChildren) child.kill('SIGTERM');
+  try { uploaderDb.close(); } catch {}
+}
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);
