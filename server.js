@@ -368,6 +368,55 @@ app.delete('/api/admin/episodes/:id', adminOnly, async (req, res, next) => {
 });
 
 
+// Smart Uploader review endpoints — admin session required; approval never publishes.
+app.get('/api/admin/uploader/jobs', adminOnly, async (_req, res, next) => {
+  try {
+    const { data, error } = await supabase.from('uploader_jobs')
+      .select('id,anime_title,job_scope,season_number,source_mode,status,total_candidates,created_at')
+      .order('created_at', { ascending: false }).limit(50);
+    if (error) throw error;
+    res.json(data || []);
+  } catch (e) { next(e); }
+});
+
+app.get('/api/admin/uploader/jobs/:jobId/candidates', adminOnly, async (req, res, next) => {
+  try {
+    const { data, error } = await supabase.from('uploader_candidates')
+      .select('id,job_id,episode_number,episode_title,language_label,source_url,source_host,video_mode,validation_status,review_status,metadata,created_at')
+      .eq('job_id', req.params.jobId).eq('review_status', 'pending')
+      .order('episode_number', { ascending: true }).limit(100);
+    if (error) throw error;
+    res.json(data || []);
+  } catch (e) { next(e); }
+});
+
+app.patch('/api/admin/uploader/candidates/:candidateId', adminOnly, async (req, res, next) => {
+  try {
+    const candidateId = String(req.params.candidateId || '');
+    if (!/^cand_[a-f0-9]{32}$/.test(candidateId)) {
+      return res.status(400).json({ error: 'Invalid candidate ID.' });
+    }
+    const decision = req.body?.decision;
+    if (!['approved', 'rejected'].includes(decision)) {
+      return res.status(400).json({ error: 'Decision must be approved or rejected.' });
+    }
+    const { data, error } = await supabase.from('uploader_candidates')
+      .update({ review_status: decision, updated_at: new Date().toISOString() })
+      .eq('id', candidateId).eq('review_status', 'pending')
+      .select('id,job_id,episode_number,source_host,review_status').maybeSingle();
+    if (error) throw error;
+    if (!data) return res.status(409).json({ error: 'Candidate not found or already reviewed.' });
+    const { error: auditError } = await supabase.from('uploader_audit_events').insert({
+      job_id: data.job_id, candidate_id: data.id, actor_type: 'admin',
+      actor_id: 'web-admin', event_type: 'candidate_' + decision,
+      message: 'Candidate marked ' + decision + ' from the private web admin. No publishing was performed.'
+    });
+    if (auditError) console.error('Uploader review audit failed:', auditError.message);
+    res.json({ ok: true, candidate: data, published: false });
+  } catch (e) { next(e); }
+});
+
+
 
 const aiGuideRequests = new Map();
 app.post('/api/ai-guide', async (req, res) => {
