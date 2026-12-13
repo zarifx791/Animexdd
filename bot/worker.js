@@ -1,21 +1,13 @@
 'use strict';
 
 const crypto = require('node:crypto');
-const { createClient } = require('@supabase/supabase-js');
 const { createConfiguredProviderRegistry } = require('./providers');
 const { parsePublicHttpsUrl } = require('./url-safety');
 
-const url = process.env.SUPABASE_URL;
-const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const pollMs = Math.max(5000, Number(process.env.UPLOADER_POLL_MS || 15000));
 const batchSize = Math.min(500, Math.max(1, Number(process.env.UPLOADER_BATCH_SIZE || 500)));
 
-if (!url || !key) {
-  console.error('Worker requires SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.');
-  process.exit(1);
-}
-
-const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+const db = require('./sqlite-db');
 const registry = createConfiguredProviderRegistry();
 let stopping = false;
 
