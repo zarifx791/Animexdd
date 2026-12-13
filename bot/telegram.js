@@ -242,6 +242,8 @@ async function handle(message) {
     if (command === '/start' || command === '/help') {
       return send(chatId,
         'Animexd Smart Uploader\n\n' +
+        '/findanime Anime Name — search AniList and preview posters/details\n' +
+        '/createanime ANILIST_ID — create anime page after preview\n' +
         '/newjob Anime Name — full anime, automatic approved providers\n' +
         '/newseason SeasonNumber Anime Name — one season\n' +
         '/manual Anime Name | https://approved-host/... — manual source\n' +
