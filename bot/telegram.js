@@ -44,7 +44,7 @@ function metadataCaption(anime) {
     'AniList ID: ' + anime.anilistId,
     'To create this anime page: /createanime ' + anime.anilistId
   ].filter(Boolean);
-  return lines.join('\\n').slice(0, 1000);
+  return lines.join('\n').slice(0, 1000);
 }
 
 async function findAnimeMetadata(chatId, query) {
@@ -55,9 +55,9 @@ async function findAnimeMetadata(chatId, query) {
     const caption = metadataCaption(anime);
     if (anime.poster) {
       try { await sendPhoto(chatId, anime.poster, caption); }
-      catch (error) { await send(chatId, caption + '\\nPoster preview could not be loaded by Telegram.'); }
+      catch (error) { await send(chatId, caption + '\nPoster preview could not be loaded by Telegram.'); }
     } else {
-      await send(chatId, caption + '\\nNo poster was supplied by AniList; this result cannot be created yet.');
+      await send(chatId, caption + '\nNo poster was supplied by AniList; this result cannot be created yet.');
     }
   }
 }
@@ -68,7 +68,7 @@ async function createAnimeFromMetadata(chatId, actorId, anilistId) {
   const { data: existing, error: lookupError } = await db.from('anime_series')
     .select('id,title').eq('title', anime.title).limit(1);
   if (lookupError) throw lookupError;
-  if (existing?.length) return send(chatId, 'This anime page already exists: ' + existing[0].title + '\\nID: ' + existing[0].id);
+  if (existing?.length) return send(chatId, 'This anime page already exists: ' + existing[0].title + '\nID: ' + existing[0].id);
   const row = anilist.toAnimeSeriesRow(anime, 'anime_' + crypto.randomUUID().replace(/-/g, ''));
   const { data, error } = await db.from('anime_series').insert(row).select('id,title').single();
   if (error) throw error;
@@ -77,8 +77,8 @@ async function createAnimeFromMetadata(chatId, actorId, anilistId) {
     message: 'Anime page created from AniList metadata.',
     details: { animeSeriesId: data.id, anilistId: anime.anilistId, title: anime.title }
   });
-  return send(chatId, 'Anime page created successfully!\\n' + data.title + '\\nSeries ID: ' + data.id +
-    '\\nPoster, story, year, genre and studio were added.\\nNext: use /newjob ' + anime.title + ' to discover episode candidates.');
+  return send(chatId, 'Anime page created successfully!\n' + data.title + '\nSeries ID: ' + data.id +
+    '\nPoster, story, year, genre and studio were added.\nNext: use /newjob ' + anime.title + ' to discover episode candidates.');
 }
 
 function safeTitle(value) {
