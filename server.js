@@ -370,7 +370,7 @@ app.delete('/api/admin/episodes/:id', adminOnly, async (req, res, next) => {
 });
 
 
-// Smart Uploader review endpoints use local SQLite; approval never publishes.
+// Smart Uploader review and publishing endpoints use the shared Supabase database.
 app.get('/api/admin/uploader/jobs', adminOnly, async (_req, res, next) => {
   try {
     const { data, error } = await uploaderDb.from('uploader_jobs')
@@ -384,9 +384,9 @@ app.get('/api/admin/uploader/jobs', adminOnly, async (_req, res, next) => {
 app.get('/api/admin/uploader/jobs/:jobId/candidates', adminOnly, async (req, res, next) => {
   try {
     const { data, error } = await uploaderDb.from('uploader_candidates')
-      .select('id,job_id,episode_number,episode_title,language_label,source_url,source_host,video_mode,validation_status,review_status,metadata,created_at')
-      .eq('job_id', req.params.jobId).eq('review_status', 'pending')
-      .order('episode_number', { ascending: true }).limit(100);
+      .select('id,job_id,episode_number,episode_title,language_label,source_url,source_host,video_mode,validation_status,review_status,published_episode_id,metadata,created_at')
+      .eq('job_id', req.params.jobId).in('review_status', ['pending', 'approved'])
+      .order('episode_number', { ascending: true }).limit(500);
     if (error) throw error;
     res.json(data || []);
   } catch (e) { next(e); }
@@ -415,6 +415,39 @@ app.patch('/api/admin/uploader/candidates/:candidateId', adminOnly, async (req, 
     });
     if (auditError) console.error('Uploader review audit failed:', auditError.message);
     res.json({ ok: true, candidate: data, published: false });
+  } catch (e) { next(e); }
+});
+
+
+// Publish an approved uploader candidate into the selected anime gallery.
+// The database function performs the insert + candidate state update atomically.
+app.post('/api/admin/uploader/candidates/:candidateId/publish', adminOnly, async (req, res, next) => {
+  try {
+    const candidateId = String(req.params.candidateId || '');
+    if (!/^cand_[a-f0-9]{32}$/.test(candidateId)) {
+      return res.status(400).json({ error: 'Invalid candidate ID.' });
+    }
+    const seriesId = String(req.body?.seriesId || '').trim().slice(0, 100);
+    if (!seriesId) return res.status(400).json({ error: 'Choose the Animexd anime page first.' });
+    let episodeNumber = null;
+    if (req.body?.episodeNumber !== undefined && req.body?.episodeNumber !== null && req.body?.episodeNumber !== '') {
+      episodeNumber = Number(req.body.episodeNumber);
+      if (!Number.isFinite(episodeNumber) || episodeNumber <= 0 || episodeNumber > 999999) {
+        return res.status(400).json({ error: 'Episode number must be a positive number.' });
+      }
+    }
+    const { data, error } = await supabase.rpc('publish_uploader_candidate', {
+      p_candidate_id: candidateId,
+      p_series_id: seriesId,
+      p_episode_number: episodeNumber
+    });
+    if (error) {
+      if (/episode mapping|required|not approved|not allowed|not found|invalid|blocked|duplicate/i.test(error.message || '')) {
+        return res.status(400).json({ error: error.message });
+      }
+      throw error;
+    }
+    res.json({ ok: true, ...data });
   } catch (e) { next(e); }
 });
 
