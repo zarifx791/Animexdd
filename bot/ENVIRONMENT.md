@@ -1,22 +1,23 @@
 # Smart Uploader environment variables
 
-Set these only in the private Render service environment. Never commit values or send tokens in chat.
+Set secrets only in Render's private environment. Never commit values or send tokens in chat.
 
-Required for both services:
-- `SUPABASE_URL`
-- `SUPABASE_SERVICE_ROLE_KEY` (server-side only; never expose in browser code)
+## SQLite Smart Uploader
 
-Telegram service:
-- `TELEGRAM_BOT_TOKEN` — token from BotFather; store privately in Render.
-- `TELEGRAM_ADMIN_IDS` — comma-separated numeric Telegram user IDs allowed to control the bot.
+The Telegram bot, discovery worker, and private approval dashboard now use local SQLite; they no longer require Supabase credentials for uploader jobs, candidates, providers, or audit events.
 
-Worker:
+- Dependency: `better-sqlite3`.
+- `UPLOADER_SQLITE_PATH` — database file path; defaults to `./data/animexd-uploader.sqlite`.
 - `UPLOADER_POLL_MS` — queue polling interval; defaults to 15000.
 - `UPLOADER_BATCH_SIZE` — maximum automatic episode candidates per job; defaults to 500 and is capped at 500.
+- `TELEGRAM_BOT_TOKEN` — BotFather token; store privately in Render.
+- `TELEGRAM_ADMIN_IDS` — comma-separated numeric Telegram user IDs allowed to control the bot.
+- `RUN_UPLOADER_BOT=true` — starts Telegram polling as a child process of the web service.
+- `RUN_UPLOADER_WORKER=true` — starts the discovery worker as a child process of the web service.
 
-Use two separate Render Background Worker services from this repository/branch:
-- Telegram worker start command: `npm run bot`
-- Queue worker start command: `npm run uploader-worker`
+**Render deployment topology:** SQLite is a local file and cannot be shared between separate Render services. Run the website, Telegram child process, and queue worker on the same single Render Web Service, attach one Persistent Disk, and set `UPLOADER_SQLITE_PATH=/var/data/animexd-uploader.sqlite`. Keep the service at one instance unless you migrate to a shared database. Do not create separate Render Background Worker services for this SQLite setup.
+
+The existing Animexd website still uses Supabase for its current anime catalogue, episode/media storage, and other website data. This change removes Supabase only from the Smart Uploader queue database; it does not migrate the website's main content or storage.
 
 ## Provider and URL safety
 
@@ -51,4 +52,4 @@ Use two separate Render Background Worker services from this repository/branch:
 - Approval is a review decision only; no candidate is inserted into the public `episodes` table or published by this dashboard.
 - The dashboard APIs are protected by the existing admin session and use the server-side Supabase service-role key. Never expose that key in browser code.
 
-Apply `supabase/migrations/20261212_create_smart_uploader.sql` in Supabase SQL Editor before running either worker. Keep all credentials private in Render environment variables.
+Do not apply the old Smart Uploader Supabase migration for this SQLite setup. The SQLite schema and initial provider records are created automatically when the server, bot, or worker first starts. Keep all credentials private in Render environment variables.
