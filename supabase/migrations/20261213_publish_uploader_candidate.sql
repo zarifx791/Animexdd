@@ -10,7 +10,7 @@ create or replace function public.publish_uploader_candidate(
 returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = pg_catalog, public
 as $$
 declare
   v_candidate public.uploader_candidates%rowtype;
@@ -121,7 +121,7 @@ begin
   where id = p_candidate_id;
 
   update public.uploader_jobs
-  set approved_count = approved_count + case when v_candidate.review_status = 'pending' then 1 else 0 end,
+  set approved_count = approved_count + 1,
       published_count = published_count + 1,
       updated_at = now()
   where id = v_job.id;
