@@ -1,19 +1,14 @@
 'use strict';
 
-const { createClient } = require('@supabase/supabase-js');
 const crypto = require('crypto');
+const db = require('./supabase-db');
 
 const token = process.env.TELEGRAM_BOT_TOKEN;
 const allowedIds = new Set(String(process.env.TELEGRAM_ADMIN_IDS || '').split(',').map(x => x.trim()).filter(Boolean));
-const supabaseUrl = process.env.SUPABASE_URL;
-const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-
-if (!token || !supabaseUrl || !serviceKey || allowedIds.size === 0) {
-  console.error('Telegram bot requires TELEGRAM_BOT_TOKEN, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY and TELEGRAM_ADMIN_IDS.');
+if (!token || allowedIds.size === 0) {
+  console.error('Telegram bot requires TELEGRAM_BOT_TOKEN and TELEGRAM_ADMIN_IDS.');
   process.exit(1);
 }
-
-const db = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
 const api = 'https://api.telegram.org/bot' + token;
 let offset = 0;
 let stopping = false;
@@ -58,7 +53,7 @@ async function createJob(chatId, actorId, title, scope, season, sourceMode, manu
       return send(chatId, 'Only a public HTTPS URL is accepted.');
     }
     const { data: providers, error } = await db.from('uploader_providers')
-      .select('id,allowed_hosts').eq('enabled', true).eq('permission_confirmed', true);
+      .select('id,allowed_hosts').eq('permission_confirmed', true);
     if (error) throw error;
     const hostAllowed = (providers || []).some(p => (p.allowed_hosts || []).some(h =>
       parsed.hostname === h || parsed.hostname.endsWith('.' + h)
@@ -80,6 +75,21 @@ async function createJob(chatId, actorId, title, scope, season, sourceMode, manu
     '\nSource: ' + sourceMode + '\nMode: Approval (safe preview)\n\nDiscovery will only use configured, authorized providers.');
 }
 
+async function listProviders(chatId) {
+  const { data, error } = await db.from('uploader_providers')
+    .select('id,name,allowed_hosts,enabled,permission_confirmed,notes')
+    .order('name', { ascending: true });
+  if (error) throw error;
+  if (!data?.length) return send(chatId, 'No providers are configured yet. Run the Smart Uploader Supabase migration first.');
+  const lines = data.map(provider => {
+    const state = !provider.permission_confirmed ? 'permission not confirmed' :
+      provider.enabled ? 'enabled' : 'registered, adapter/setup pending';
+    return provider.name + ' — ' + state + '\nHosts: ' + (provider.allowed_hosts || []).join(', ');
+  });
+  return send(chatId, 'Configured providers\n\n' + lines.join('\n\n') +
+    '\n\nAutomatic mode searches enabled providers. Manual mode uses the URL you provide.');
+}
+
 async function status(chatId, id) {
   let query = db.from('uploader_jobs').select('id,anime_title,job_scope,season_number,source_mode,status,total_candidates,published_count,error_count,created_at')
     .order('created_at', { ascending: false }).limit(5);
@@ -90,6 +100,59 @@ async function status(chatId, id) {
   const lines = data.map(j => j.id + '\n' + j.anime_title + ' — ' + j.status +
     '\nCandidates: ' + j.total_candidates + ' | Published: ' + j.published_count + ' | Errors: ' + j.error_count);
   return send(chatId, lines.join('\n\n'));
+}
+
+async function reviewQueue(chatId, jobId) {
+  if (!safeId(jobId)) return send(chatId, 'Usage: /review JOB_ID');
+  const { data: job, error: jobError } = await db.from('uploader_jobs')
+    .select('id,anime_title,status,total_candidates').eq('id', jobId).maybeSingle();
+  if (jobError) throw jobError;
+  if (!job) return send(chatId, 'Job not found.');
+  const { data, error } = await db.from('uploader_candidates')
+    .select('id,episode_number,episode_title,language_label,source_host,source_url,validation_status')
+    .eq('job_id', jobId).eq('review_status', 'pending')
+    .order('episode_number', { ascending: true }).limit(8);
+  if (error) throw error;
+  if (!data?.length) return send(chatId, job.anime_title + ': no pending candidates. Job status: ' + job.status);
+  const lines = data.map((c, i) =>
+    (i + 1) + '. Episode ' + (c.episode_number ?? 'unmapped') +
+    (c.episode_title ? ' — ' + c.episode_title : '') +
+    '\n' + (c.language_label || 'Language unknown') + ' | ' + c.source_host +
+    '\n' + c.source_url +
+    '\nID: ' + c.id + ' | Check: ' + c.validation_status
+  );
+  return send(chatId, 'Approval Queue — ' + job.anime_title +
+    '\nPending shown: ' + data.length + ' (max 8 per view)' +
+    '\n\n' + lines.join('\n\n') +
+    '\n\nApprove: /approve CANDIDATE_ID' +
+    '\nReject: /reject CANDIDATE_ID' +
+    '\nReview next batch with /review ' + jobId +
+    '\nApproval only records your review; it does not publish episodes.');
+}
+
+async function reviewCandidate(chatId, actorId, candidateId, decision) {
+  if (!/^cand_[a-f0-9]{32}$/.test(String(candidateId || ''))) {
+    return send(chatId, 'Invalid candidate ID. Copy the full ID from /review JOB_ID.');
+  }
+  const { data: candidate, error: readError } = await db.from('uploader_candidates')
+    .select('id,job_id,episode_number,source_host,review_status')
+    .eq('id', candidateId).maybeSingle();
+  if (readError) throw readError;
+  if (!candidate) return send(chatId, 'Candidate not found.');
+  if (candidate.review_status !== 'pending') return send(chatId, 'Already reviewed: ' + candidate.review_status);
+  const next = decision === 'approve' ? 'approved' : 'rejected';
+  const { data: changed, error } = await db.from('uploader_candidates')
+    .update({ review_status: next, updated_at: new Date().toISOString() })
+    .eq('id', candidateId).eq('review_status', 'pending')
+    .select('id').maybeSingle();
+  if (error) throw error;
+  if (!changed) return send(chatId, 'This candidate was already reviewed by another action.');
+  await audit(candidate.job_id, actorId, 'candidate_' + next,
+    'Candidate ' + candidateId + ' marked ' + next + '; no publishing was performed.');
+  return send(chatId, 'Candidate ' + next.toUpperCase() +
+    '\nEpisode: ' + (candidate.episode_number ?? 'unmapped') +
+    '\nSource: ' + candidate.source_host +
+    '\nNo episode was published.');
 }
 
 async function setJobStatus(chatId, actorId, id, action) {
@@ -130,6 +193,7 @@ async function handle(message) {
         '/both Anime Name | https://approved-host/... — approved providers + manual source\n' +
         '/myid — show your numeric Telegram ID for the private admin allowlist\n' +
         '/status — latest jobs\n/status JOB_ID — one job\n' +
+        '/review JOB_ID — show pending candidates\n/approve CANDIDATE_ID\n/reject CANDIDATE_ID\n' +
         '/pause JOB_ID\n/resume JOB_ID\n/cancel JOB_ID\n\n' +
         'Jobs start in Approval Mode. No episode is published automatically by this first version.');
     }
@@ -144,6 +208,9 @@ async function handle(message) {
       if (parts.length !== 2) return send(chatId, 'Usage: /' + command.slice(1) + ' Anime Name | https://approved-host/path');
       return createJob(chatId, actorId, parts[0], 'full_anime', null, command === '/both' ? 'both' : 'manual', parts[1].trim());
     }
+    if (command === '/providers') return listProviders(chatId);
+    if (command === '/review') return reviewQueue(chatId, args[0]);
+    if (command === '/approve' || command === '/reject') return reviewCandidate(chatId, actorId, args[0], command.slice(1));
     if (command === '/status') return status(chatId, args[0]);
     if (['/pause', '/resume', '/cancel'].includes(command)) return setJobStatus(chatId, actorId, args[0], command.slice(1));
     return send(chatId, 'Unknown command. Send /help for commands.');

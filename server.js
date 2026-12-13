@@ -3,6 +3,7 @@ const session = require('express-session');
 const multer = require('multer');
 const path = require('path');
 const crypto = require('crypto');
+const { spawn } = require('node:child_process');
 const { createClient } = require('@supabase/supabase-js');
 
 const app = express();
@@ -21,6 +22,7 @@ if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
 const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
   auth: { persistSession: false, autoRefreshToken: false }
 });
+const uploaderDb = supabase;
 
 app.use(express.json({ limit: '2mb' }));
 app.use(session({
@@ -368,6 +370,88 @@ app.delete('/api/admin/episodes/:id', adminOnly, async (req, res, next) => {
 });
 
 
+// Smart Uploader review and publishing endpoints use the shared Supabase database.
+app.get('/api/admin/uploader/jobs', adminOnly, async (_req, res, next) => {
+  try {
+    const { data, error } = await uploaderDb.from('uploader_jobs')
+      .select('id,anime_title,job_scope,season_number,source_mode,status,total_candidates,created_at')
+      .order('created_at', { ascending: false }).limit(50);
+    if (error) throw error;
+    res.json(data || []);
+  } catch (e) { next(e); }
+});
+
+app.get('/api/admin/uploader/jobs/:jobId/candidates', adminOnly, async (req, res, next) => {
+  try {
+    const { data, error } = await uploaderDb.from('uploader_candidates')
+      .select('id,job_id,episode_number,episode_title,language_label,source_url,source_host,video_mode,validation_status,review_status,published_episode_id,metadata,created_at')
+      .eq('job_id', req.params.jobId).in('review_status', ['pending', 'approved'])
+      .order('episode_number', { ascending: true }).limit(500);
+    if (error) throw error;
+    res.json(data || []);
+  } catch (e) { next(e); }
+});
+
+app.patch('/api/admin/uploader/candidates/:candidateId', adminOnly, async (req, res, next) => {
+  try {
+    const candidateId = String(req.params.candidateId || '');
+    if (!/^cand_[a-f0-9]{32}$/.test(candidateId)) {
+      return res.status(400).json({ error: 'Invalid candidate ID.' });
+    }
+    const decision = req.body?.decision;
+    if (!['approved', 'rejected'].includes(decision)) {
+      return res.status(400).json({ error: 'Decision must be approved or rejected.' });
+    }
+    const { data, error } = await uploaderDb.from('uploader_candidates')
+      .update({ review_status: decision, updated_at: new Date().toISOString() })
+      .eq('id', candidateId).eq('review_status', 'pending')
+      .select('id,job_id,episode_number,source_host,review_status').maybeSingle();
+    if (error) throw error;
+    if (!data) return res.status(409).json({ error: 'Candidate not found or already reviewed.' });
+    const { error: auditError } = await uploaderDb.from('uploader_audit_events').insert({
+      job_id: data.job_id, candidate_id: data.id, actor_type: 'admin',
+      actor_id: 'web-admin', event_type: 'candidate_' + decision,
+      message: 'Candidate marked ' + decision + ' from the private web admin. No publishing was performed.'
+    });
+    if (auditError) console.error('Uploader review audit failed:', auditError.message);
+    res.json({ ok: true, candidate: data, published: false });
+  } catch (e) { next(e); }
+});
+
+
+// Publish an approved uploader candidate into the selected anime gallery.
+// The database function performs the insert + candidate state update atomically.
+app.post('/api/admin/uploader/candidates/:candidateId/publish', adminOnly, async (req, res, next) => {
+  try {
+    const candidateId = String(req.params.candidateId || '');
+    if (!/^cand_[a-f0-9]{32}$/.test(candidateId)) {
+      return res.status(400).json({ error: 'Invalid candidate ID.' });
+    }
+    const seriesId = String(req.body?.seriesId || '').trim().slice(0, 100);
+    if (!seriesId) return res.status(400).json({ error: 'Choose the Animexd anime page first.' });
+    let episodeNumber = null;
+    if (req.body?.episodeNumber !== undefined && req.body?.episodeNumber !== null && req.body?.episodeNumber !== '') {
+      episodeNumber = Number(req.body.episodeNumber);
+      if (!Number.isFinite(episodeNumber) || episodeNumber <= 0 || episodeNumber > 999999) {
+        return res.status(400).json({ error: 'Episode number must be a positive number.' });
+      }
+    }
+    const { data, error } = await supabase.rpc('publish_uploader_candidate', {
+      p_candidate_id: candidateId,
+      p_series_id: seriesId,
+      p_episode_number: episodeNumber
+    });
+    if (error) {
+      if (/episode mapping|required|not approved|not allowed|not found|invalid|blocked|duplicate/i.test(error.message || '')) {
+        return res.status(400).json({ error: error.message });
+      }
+      throw error;
+    }
+    res.json({ ok: true, ...data });
+  } catch (e) { next(e); }
+});
+
+
 
 const aiGuideRequests = new Map();
 app.post('/api/ai-guide', async (req, res) => {
@@ -433,4 +517,22 @@ app.use((err, _req, res, _next) => {
   const status = err instanceof multer.MulterError ? 400 : 500;
   res.status(status).json({ error: err.message || 'Request failed.' });
 });
-app.listen(PORT, () => console.log('Animexd running on port ' + PORT));
+const uploaderChildren = [];
+function startUploaderChild(script, enabled) {
+  if (!enabled) return;
+  const child = spawn(process.execPath, [path.join(__dirname, script)], {
+    cwd: __dirname, env: process.env, stdio: 'inherit'
+  });
+  uploaderChildren.push(child);
+  child.on('exit', code => console.error(script + ' exited with code ' + code));
+}
+startUploaderChild('bot/telegram.js', process.env.RUN_UPLOADER_BOT === 'true');
+startUploaderChild('bot/worker.js', process.env.RUN_UPLOADER_WORKER === 'true');
+
+const httpServer = app.listen(PORT, () => console.log('Animexd running on port ' + PORT));
+function shutdown() {
+  httpServer.close();
+  for (const child of uploaderChildren) child.kill('SIGTERM');
+}
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);
