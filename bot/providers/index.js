@@ -2,6 +2,7 @@
 
 const { createProviderRegistry } = require('../provider-registry');
 const aniembed = require('./aniembed');
+const youtubeOfficial = require('./youtube-official');
 
 function createConfiguredProviderRegistry() {
   const registry = createProviderRegistry();
@@ -23,6 +24,12 @@ function createConfiguredProviderRegistry() {
         candidates: aniembed.buildEpisodeCandidates(selected, language)
       };
     }
+  });
+  registry.register({
+    id: 'youtube-official',
+    permissionConfirmed: true,
+    allowedHosts: ['youtube.com', 'youtu.be'],
+    discover: youtubeOfficial.discover
   });
   return registry;
 }
