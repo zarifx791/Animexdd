@@ -104,8 +104,17 @@ class Query {
     this.countMode = options.count === 'exact'; this.head = options.head === true;
     return this;
   }
-  insert(values) { this.action='insert'; this.values=Array.isArray(values)?values:[values]; return this; }
-  upsert(values, options={}) { this.action='upsert'; this.values=Array.isArray(values)?values:[values]; this.conflict=options.onConflict || 'id'; this.ignoreDuplicates=options.ignoreDuplicates===true; return this; }
+  withTimestamps(row) {
+    const now = new Date().toISOString();
+    const value = { ...row };
+    if (['uploader_jobs', 'uploader_candidates'].includes(this.table)) {
+      if (!value.created_at) value.created_at = now;
+      if (!value.updated_at) value.updated_at = now;
+    }
+    return value;
+  }
+  insert(values) { this.action='insert'; this.values=(Array.isArray(values)?values:[values]).map(row=>this.withTimestamps(row)); return this; }
+  upsert(values, options={}) { this.action='upsert'; this.values=(Array.isArray(values)?values:[values]).map(row=>this.withTimestamps(row)); this.conflict=options.onConflict || 'id'; this.ignoreDuplicates=options.ignoreDuplicates===true; return this; }
   update(values) { this.action='update'; this.values=values; return this; }
   delete() { this.action='delete'; return this; }
   eq(column,value) { this.filters.push([column,value]); return this; }
@@ -117,7 +126,7 @@ class Query {
   async execute(single) {
     try {
       const where = this.filters.length ? ' WHERE '+this.filters.map(([k])=>quoteIdentifier(k)+' = ?').join(' AND ') : '';
-      const params = this.filters.map(([,v])=>encodeValue('',v));
+      const params = this.filters.map(([column,v])=>encodeValue(column,v));
       let data = null, count = null;
       if (this.action === 'select') {
         const countRow = this.countMode ? sqlite.prepare('SELECT COUNT(*) AS n FROM '+this.table+where).get(...params) : null;
