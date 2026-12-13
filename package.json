@@ -17,6 +17,6 @@
     "better-sqlite3": "^11.10.0"
   },
   "engines": {
-    "node": ">=18"
+    "node": "22.x"
   }
 }
