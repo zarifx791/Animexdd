@@ -1,0 +1,6 @@
+node_modules/
+.env
+# Local Smart Uploader SQLite files
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
