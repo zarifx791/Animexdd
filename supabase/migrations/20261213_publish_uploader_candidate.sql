@@ -83,10 +83,13 @@ begin
     select 1
     from unnest(v_provider.allowed_hosts) as allowed_host
     where lower(v_candidate.source_host) = lower(allowed_host)
-       or lower(v_candidate.source_host) like '%.' || lower(allowed_host)
+       or lower(v_candidate.source_host) like ('%.' || lower(allowed_host))
   ) then
     raise exception 'Candidate host is not in a permission-confirmed provider allowlist.';
   end if;
+
+  -- Serialize matching series/source publishes so concurrent jobs cannot create duplicates.
+  perform pg_advisory_xact_lock(hashtextextended(p_series_id || '|' || v_candidate.source_url, 0));
 
   -- Reuse an existing episode with the same series and source URL instead of duplicating it.
   select id into v_episode_id
