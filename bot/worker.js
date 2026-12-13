@@ -7,7 +7,7 @@ const { parsePublicHttpsUrl } = require('./url-safety');
 const pollMs = Math.max(5000, Number(process.env.UPLOADER_POLL_MS || 15000));
 const batchSize = Math.min(500, Math.max(1, Number(process.env.UPLOADER_BATCH_SIZE || 500)));
 
-const db = require('./sqlite-db');
+const db = require('./supabase-db');
 const registry = createConfiguredProviderRegistry();
 let stopping = false;
 
