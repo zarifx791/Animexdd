@@ -57,3 +57,23 @@ test('official video validation only accepts IDs present in configured feeds', a
   assert.equal(await youtube.isOfficialVideo('abcdefghijk', fetchImpl), true);
   assert.equal(await youtube.isOfficialVideo('zzzzzzzzzzz', fetchImpl), false);
 });
+
+test('reports feed failures without claiming discovery succeeded', async () => {
+  const failed = await youtube.discover({ animeTitle: 'Example Anime' }, async () => ({
+    ok: false, status: 503, text: async () => ''
+  }));
+  assert.equal(failed.feedsSucceeded, 0);
+  assert.equal(failed.candidates.length, 0);
+  assert.equal(failed.notes.filter(note => note.includes('feed failed')).length, 4);
+});
+
+test('continues with successful official feeds when one channel is unavailable', async () => {
+  let calls = 0;
+  const partial = await youtube.discover({ animeTitle: 'Example Anime' }, async () => {
+    calls += 1;
+    if (calls === 1) return { ok: false, status: 503, text: async () => '' };
+    return { ok: true, text: async () => xml };
+  });
+  assert.equal(partial.feedsSucceeded, 3);
+  assert.equal(partial.candidates.length, 1);
+});
