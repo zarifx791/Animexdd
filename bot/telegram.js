@@ -80,7 +80,7 @@ async function listProviders(chatId) {
     .select('id,name,allowed_hosts,enabled,permission_confirmed,notes')
     .order('name', { ascending: true });
   if (error) throw error;
-  if (!data?.length) return send(chatId, 'No providers are configured yet. Check the local SQLite provider setup.');
+  if (!data?.length) return send(chatId, 'No providers are configured yet. Run the Smart Uploader Supabase migration first.');
   const lines = data.map(provider => {
     const state = !provider.permission_confirmed ? 'permission not confirmed' :
       provider.enabled ? 'enabled' : 'registered, adapter/setup pending';
