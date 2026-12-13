@@ -183,11 +183,18 @@ async function status(chatId, id) {
 }
 
 async function reviewQueue(chatId, jobId) {
-  if (!safeId(jobId)) return send(chatId, 'Usage: /review JOB_ID');
-  const { data: job, error: jobError } = await db.from('uploader_jobs')
-    .select('id,anime_title,status,total_candidates').eq('id', jobId).maybeSingle();
+  let jobQuery = db.from('uploader_jobs')
+    .select('id,anime_title,status,total_candidates');
+  if (jobId) {
+    if (!safeId(jobId)) return send(chatId, 'Invalid Job ID. Use /status to copy the full Job ID.');
+    jobQuery = jobQuery.eq('id', jobId);
+  } else {
+    jobQuery = jobQuery.eq('status', 'awaiting_approval').order('created_at', { ascending: false }).limit(1);
+  }
+  const { data: jobRows, error: jobError } = await jobQuery;
   if (jobError) throw jobError;
-  if (!job) return send(chatId, 'Job not found.');
+  const job = jobRows?.[0];
+  if (!job) return send(chatId, jobId ? 'Job not found.' : 'No jobs are waiting for review. Send /status to see recent jobs.');
   const { data, error } = await db.from('uploader_candidates')
     .select('id,episode_number,episode_title,language_label,source_host,source_url,validation_status')
     .eq('job_id', jobId).eq('review_status', 'pending')
