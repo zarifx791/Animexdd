@@ -47,7 +47,7 @@ test('discover searches only official channel RSS and returns title matches', as
   };
   const result = await youtube.discover({ animeTitle: 'Example Anime' }, fetchImpl);
   assert.equal(calls.length, 4);
-  assert.equal(result.candidates.length, 4);
+  assert.equal(result.candidates.length, 1); // identical mock video IDs are deduplicated across channel feeds
   assert.ok(result.candidates.every(item => item.providerId === 'youtube-official'));
   assert.ok(result.notes.some(note => note.includes('latest public RSS uploads')));
 });
