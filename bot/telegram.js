@@ -260,7 +260,7 @@ async function handle(message) {
   const actorId = message.from?.id;
   const rawCommand = message.text.trim().split(/\s+/)[0].split('@')[0].toLowerCase();
   if (rawCommand === '/myid') {
-    return send(chatId, 'Your Telegram ID: ' + String(actorId) + '\nAdd this number to TELEGRAM_ADMIN_IDS in Render.');
+    return await send(chatId, 'Your Telegram ID: ' + String(actorId) + '\nAdd this number to TELEGRAM_ADMIN_IDS in Render.');
   }
   if (!allowedIds.has(String(actorId))) {
     await send(chatId, 'This bot is private. Your Telegram account is not authorized.');
@@ -270,7 +270,7 @@ async function handle(message) {
   const command = commandRaw.split('@')[0].toLowerCase();
   try {
     if (command === '/start' || command === '/help') {
-      return send(chatId,
+      return await send(chatId,
         'Animexd Smart Uploader\n\n' +
         '/findanime Anime Name — search AniList and preview posters/details\n' +
         '/createanime ANILIST_ID — create anime page after preview\n' +
@@ -284,28 +284,30 @@ async function handle(message) {
         '/pause JOB_ID\n/resume JOB_ID\n/cancel JOB_ID\n\n' +
         'Jobs start in Approval Mode. No episode is published automatically by this first version.');
     }
-    if (command === '/findanime') return findAnimeMetadata(chatId, args.join(' '));
-    if (command === '/createanime') return createAnimeFromMetadata(chatId, actorId, args[0]);
-    if (command === '/newjob') return createJob(chatId, actorId, args.join(' '), 'full_anime', null, 'automatic', null);
+    if (command === '/findanime') return await findAnimeMetadata(chatId, args.join(' '));
+    if (command === '/createanime') return await createAnimeFromMetadata(chatId, actorId, args[0]);
+    if (command === '/newjob') return await createJob(chatId, actorId, args.join(' '), 'full_anime', null, 'automatic', null);
     if (command === '/newseason') {
       const season = Number(args[0]);
-      if (!Number.isInteger(season) || season < 1 || season > 99) return send(chatId, 'Usage: /newseason 2 Anime Name');
-      return createJob(chatId, actorId, args.slice(1).join(' '), 'season', season, 'automatic', null);
+      if (!Number.isInteger(season) || season < 1 || season > 99) return await send(chatId, 'Usage: /newseason 2 Anime Name');
+      return await createJob(chatId, actorId, args.slice(1).join(' '), 'season', season, 'automatic', null);
     }
     if (command === '/manual' || command === '/both') {
       const parts = message.text.slice(commandRaw.length).trim().split('|');
-      if (parts.length !== 2) return send(chatId, 'Usage: /' + command.slice(1) + ' Anime Name | https://approved-host/path');
-      return createJob(chatId, actorId, parts[0], 'full_anime', null, command === '/both' ? 'both' : 'manual', parts[1].trim());
+      if (parts.length !== 2) return await send(chatId, 'Usage: /' + command.slice(1) + ' Anime Name | https://approved-host/path');
+      return await createJob(chatId, actorId, parts[0], 'full_anime', null, command === '/both' ? 'both' : 'manual', parts[1].trim());
     }
-    if (command === '/providers') return listProviders(chatId);
-    if (command === '/review') return reviewQueue(chatId, args[0]);
-    if (command === '/approve' || command === '/reject') return reviewCandidate(chatId, actorId, args[0], command.slice(1));
-    if (command === '/status') return status(chatId, args[0]);
-    if (['/pause', '/resume', '/cancel'].includes(command)) return setJobStatus(chatId, actorId, args[0], command.slice(1));
-    return send(chatId, 'Unknown command. Send /help for commands.');
+    if (command === '/providers') return await listProviders(chatId);
+    if (command === '/review') return await reviewQueue(chatId, args[0]);
+    if (command === '/approve' || command === '/reject') return await reviewCandidate(chatId, actorId, args[0], command.slice(1));
+    if (command === '/status') return await status(chatId, args[0]);
+    if (['/pause', '/resume', '/cancel'].includes(command)) return await setJobStatus(chatId, actorId, args[0], command.slice(1));
+    return await send(chatId, 'Unknown command. Send /help for commands.');
   } catch (error) {
     console.error('Telegram command failed:', error.message || error);
-    return send(chatId, 'Could not complete that command. Check server logs or try again.');
+    return await send(chatId, error?.message && /Usage:/.test(error.message)
+      ? error.message
+      : 'Could not complete that command. Please try again.');
   }
 }
 
