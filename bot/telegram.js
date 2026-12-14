@@ -11,8 +11,6 @@ if (!token || allowedIds.size === 0) {
   process.exit(1);
 }
 const api = 'https://api.telegram.org/bot' + token;
-let offset = 0;
-let stopping = false;
 
 async function telegram(method, body) {
   const response = await fetch(api + '/' + method, {
@@ -197,7 +195,7 @@ async function reviewQueue(chatId, jobId) {
   if (!job) return send(chatId, jobId ? 'Job not found.' : 'No jobs are waiting for review. Send /status to see recent jobs.');
   const { data, error } = await db.from('uploader_candidates')
     .select('id,episode_number,episode_title,language_label,source_host,source_url,validation_status')
-    .eq('job_id', jobId).eq('review_status', 'pending')
+    .eq('job_id', job.id).eq('review_status', 'pending')
     .order('episode_number', { ascending: true }).limit(8);
   if (error) throw error;
   if (!data?.length) return send(chatId, job.anime_title + ': no pending candidates. Job status: ' + job.status);
@@ -311,23 +309,19 @@ async function handle(message) {
   }
 }
 
-async function poll() {
-  while (!stopping) {
-    try {
-      const updates = await telegram('getUpdates', { offset, timeout: 25, allowed_updates: ['message'] });
-      for (const update of updates) {
-        offset = update.update_id + 1;
-        await handle(update.message);
-      }
-    } catch (error) {
-      console.error('Telegram polling error:', error.message || error);
-      await new Promise(resolve => setTimeout(resolve, 3000));
-    }
-  }
+async function initializeWebhook(webhookUrl, secretToken) {
+  await telegram('setWebhook', {
+    url: webhookUrl,
+    secret_token: secretToken,
+    allowed_updates: ['message'],
+    drop_pending_updates: false
+  });
+  await registerBotMenu();
+  console.log('Telegram webhook configured.');
 }
 
-process.on('SIGINT', () => { stopping = true; });
-process.on('SIGTERM', () => { stopping = true; });
-console.log('Animexd Telegram bot starting (allowlisted accounts only).');
-registerBotMenu().catch(error => console.error('Could not register Telegram command menu:', error.message || error));
-poll();
+async function handleUpdate(update) {
+  return handle(update?.message);
+}
+
+module.exports = { initializeWebhook, handleUpdate };
