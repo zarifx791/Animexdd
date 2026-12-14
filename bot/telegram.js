@@ -305,7 +305,9 @@ async function handle(message) {
     return await send(chatId, 'Unknown command. Send /help for commands.');
   } catch (error) {
     console.error('Telegram command failed:', error.message || error);
-    return await send(chatId, 'Could not complete that command. Check server logs or try again.');
+    return await send(chatId, error?.message && /Usage:/.test(error.message)
+      ? error.message
+      : 'Could not complete that command. Please try again.');
   }
 }
 
