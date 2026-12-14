@@ -25,6 +25,49 @@ async function send(chatId, message) {
   return telegram('sendMessage', { chat_id: chatId, text: message, disable_web_page_preview: true });
 }
 
+const userLanguages = new Map();
+const userFlows = new Map();
+
+function langFor(chatId) { return userLanguages.get(String(chatId)) || 'bn'; }
+function keyboard(lang) {
+  const bn = lang === 'bn';
+  return { keyboard: [
+    [{ text: bn ? '➕ Anime যোগ করুন' : '➕ Add anime' }, { text: bn ? '🔎 Anime খুঁজুন' : '🔎 Find anime' }],
+    [{ text: '📋 Review' }, { text: '📊 Status' }],
+    [{ text: '📡 Providers' }, { text: '🇧🇩 বাংলা' }, { text: '🇬🇧 English' }],
+    [{ text: bn ? '❔ সাহায্য' : '❔ Help' }],
+    [{ text: bn ? '❌ বাতিল' : '❌ Cancel' }]
+  ], resize_keyboard: true, is_persistent: true };
+}
+async function showMenu(chatId, lang) {
+  const bn = lang === 'bn';
+  return telegram('sendMessage', { chat_id: chatId, text: bn ? 'Animexd Smart Uploader-এ স্বাগতম! নিচের বাটন চাপ দিয়ে কাজ শুরু করো।' : 'Welcome to Animexd Smart Uploader! Tap a button to get started.', reply_markup: keyboard(lang) });
+}
+async function guidedFlow(chatId, actorId, text, lang) {
+  const key = String(chatId);
+  const flow = userFlows.get(key);
+  const bn = lang === 'bn';
+  if (!flow || text.startsWith('/')) return false;
+  if (text === (bn ? '❌ বাতিল' : '❌ Cancel')) { userFlows.delete(key); await showMenu(chatId, lang); return true; }
+  if (flow.step === 'title') {
+    const title = safeTitle(text);
+    if (!title) { await send(chatId, bn ? 'Anime-এর নাম লিখে পাঠাও।' : 'Please send an anime title.'); return true; }
+    userFlows.set(key, { step: 'mode', title });
+    await telegram('sendMessage', { chat_id: chatId, text: bn ? 'Source কীভাবে খুঁজব? লিখো: Automatic, Manual, অথবা Both' : 'Choose source mode: Automatic, Manual, or Both.' , reply_markup: { keyboard: [[{ text: '⚡ Automatic' }, { text: '🔗 Manual' }, { text: '🔄 Both' }], [{ text: bn ? '❌ বাতিল' : '❌ Cancel' }]], resize_keyboard: true, one_time_keyboard: true } });
+    return true;
+  }
+  if (flow.step === 'mode') {
+    const mode = text.toLowerCase().replace(/^⚡ |^🔗 |^🔄 /, '');
+    if (!['automatic', 'manual', 'both'].includes(mode)) { await send(chatId, bn ? 'Automatic, Manual অথবা Both বেছে নাও।' : 'Choose Automatic, Manual, or Both.'); return true; }
+    if (mode === 'automatic') { userFlows.delete(key); await createJob(chatId, actorId, flow.title, 'full_anime', null, mode, null); await showMenu(chatId, lang); return true; }
+    userFlows.set(key, { step: 'url', title: flow.title, mode });
+    await send(chatId, bn ? 'অনুমোদিত provider-এর HTTPS source URL পাঠাও।' : 'Send the HTTPS source URL from an approved provider.');
+    return true;
+  }
+  if (flow.step === 'url') { userFlows.delete(key); await createJob(chatId, actorId, flow.title, 'full_anime', null, flow.mode, text); await showMenu(chatId, lang); return true; }
+  return false;
+}
+
 const BOT_COMMANDS = [
   { command: 'start', description: 'Open Animexd uploader menu' },
   { command: 'help', description: 'Show all commands and help' },
@@ -266,6 +309,19 @@ async function handle(message) {
     await send(chatId, 'This bot is private. Your Telegram account is not authorized.');
     return;
   }
+  const key = String(chatId);
+  if (message.text.trim() === '🇧🇩 বাংলা') { userLanguages.set(key, 'bn'); userFlows.delete(key); return showMenu(chatId, 'bn'); }
+  if (message.text.trim() === '🇬🇧 English') { userLanguages.set(key, 'en'); userFlows.delete(key); return showMenu(chatId, 'en'); }
+  const lang = langFor(chatId);
+  const txt = message.text.trim();
+  if (txt === '/start' || txt === '/help' || txt === (lang === 'bn' ? '❔ সাহায্য' : '❔ Help')) { userFlows.delete(key); return showMenu(chatId, lang); }
+  if (txt === (lang === 'bn' ? '➕ Anime যোগ করুন' : '➕ Add anime')) { userFlows.set(key, { step: 'title' }); return send(chatId, lang === 'bn' ? 'কোন Anime-এর episode খুঁজব? নাম লিখে পাঠাও।' : 'Which anime should I search episodes for? Send its title.'); }
+  if (txt === (lang === 'bn' ? '🔎 Anime খুঁজুন' : '🔎 Find anime')) { userFlows.set(key, { step: 'find' }); return send(chatId, lang === 'bn' ? 'Anime-এর নাম লিখে পাঠাও।' : 'Send an anime title to search on AniList.'); }
+  if (txt === '📋 Review') return reviewQueue(chatId);
+  if (txt === '📊 Status') return status(chatId);
+  if (txt === '📡 Providers') return listProviders(chatId);
+  if (userFlows.get(key)?.step === 'find' && !txt.startsWith('/')) { userFlows.delete(key); await findAnimeMetadata(chatId, txt); return showMenu(chatId, lang); }
+  if (await guidedFlow(chatId, actorId, txt, lang)) return;
   const [commandRaw, ...args] = message.text.trim().split(/\s+/);
   const command = commandRaw.split('@')[0].toLowerCase();
   try {
