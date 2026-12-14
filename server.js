@@ -25,6 +25,33 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
 const uploaderDb = supabase;
 
 app.use(express.json({ limit: '2mb' }));
+
+// Telegram webhook: avoids a permanent getUpdates polling process on Render Free.
+const TELEGRAM_WEBHOOK_PATH = '/telegram/webhook';
+const telegramWebhookSecret = crypto.createHash('sha256')
+  .update(SESSION_SECRET + ':animexd-telegram-webhook').digest('hex');
+if (process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_ADMIN_IDS) {
+  const telegramBot = require('./bot/telegram');
+  app.post(TELEGRAM_WEBHOOK_PATH, async (req, res) => {
+    const supplied = req.get('X-Telegram-Bot-Api-Secret-Token') || '';
+    const expected = Buffer.from(telegramWebhookSecret);
+    const actual = Buffer.from(supplied);
+    if (actual.length !== expected.length || !crypto.timingSafeEqual(actual, expected)) {
+      return res.sendStatus(401);
+    }
+    try {
+      await telegramBot.handleUpdate(req.body);
+      res.sendStatus(200);
+    } catch (error) {
+      console.error('Telegram webhook update failed:', error.message || error);
+      res.sendStatus(500);
+    }
+  });
+  telegramBot.initializeWebhook(
+    'https://animexdd.onrender.com' + TELEGRAM_WEBHOOK_PATH,
+    telegramWebhookSecret
+  ).catch(error => console.error('Telegram webhook setup failed:', error.message || error));
+}
 app.use(session({
   secret: SESSION_SECRET,
   resave: false,
@@ -526,7 +553,7 @@ function startUploaderChild(script, enabled) {
   uploaderChildren.push(child);
   child.on('exit', code => console.error(script + ' exited with code ' + code));
 }
-startUploaderChild('bot/telegram.js', process.env.RUN_UPLOADER_BOT === 'true');
+// Telegram runs through the authenticated webhook route above; never start getUpdates polling here.
 startUploaderChild('bot/worker.js', process.env.RUN_UPLOADER_WORKER === 'true');
 
 const httpServer = app.listen(PORT, () => console.log('Animexd running on port ' + PORT));
