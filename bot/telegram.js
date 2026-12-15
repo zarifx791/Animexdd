@@ -90,7 +90,8 @@ async function guidedFlow(chatId, actorId, text, lang) {
 
 const BOT_COMMANDS = [
   { command: 'start', description: 'Open Animexd uploader menu' },
-  { command: 'help', description: 'Show the main menu' },\n  { command: 'guide', description: 'Show the step-by-step user guide' },
+  { command: 'help', description: 'Show the main menu' },
+  { command: 'guide', description: 'Show the step-by-step user guide' },
   { command: 'newjob', description: 'Create a full-anime discovery job' },
   { command: 'newseason', description: 'Create a season discovery job' },
   { command: 'manual', description: 'Add one approved manual source URL' },
@@ -334,7 +335,8 @@ async function handle(message) {
   if (message.text.trim() === '🇬🇧 English') { userLanguages.set(key, 'en'); userFlows.delete(key); return showMenu(chatId, 'en'); }
   const lang = langFor(chatId);
   const txt = message.text.trim();
-  if (txt === '/guide' || txt === '📖 Guide') { userFlows.delete(key); return sendGuide(chatId, lang); }\n  if (txt === '/start' || txt === '/help' || txt === (lang === 'bn' ? '❔ সাহায্য' : '❔ Help')) { userFlows.delete(key); return showMenu(chatId, lang); }
+  if (txt === '/guide' || txt === '📖 Guide') { userFlows.delete(key); return sendGuide(chatId, lang); }
+  if (txt === '/start' || txt === '/help' || txt === (lang === 'bn' ? '❔ সাহায্য' : '❔ Help')) { userFlows.delete(key); return showMenu(chatId, lang); }
   if (txt === (lang === 'bn' ? '➕ Anime যোগ করুন' : '➕ Add anime')) { userFlows.set(key, { step: 'title' }); return send(chatId, lang === 'bn' ? 'কোন Anime-এর episode খুঁজব? নাম লিখে পাঠাও।' : 'Which anime should I search episodes for? Send its title.'); }
   if (txt === (lang === 'bn' ? '🔎 Anime খুঁজুন' : '🔎 Find anime')) { userFlows.set(key, { step: 'find' }); return send(chatId, lang === 'bn' ? 'Anime-এর নাম লিখে পাঠাও।' : 'Send an anime title to search on AniList.'); }
   if (txt === '📋 Review') return reviewQueue(chatId);
