@@ -35,6 +35,7 @@ function keyboard(lang) {
     [{ text: bn ? '➕ Anime যোগ করুন' : '➕ Add anime' }, { text: bn ? '🔎 Anime খুঁজুন' : '🔎 Find anime' }],
     [{ text: '📋 Review' }, { text: '📊 Status' }],
     [{ text: '📡 Providers' }, { text: '🇧🇩 বাংলা' }, { text: '🇬🇧 English' }],
+    [{ text: '📖 Guide' }],
     [{ text: bn ? '❔ সাহায্য' : '❔ Help' }],
     [{ text: bn ? '❌ বাতিল' : '❌ Cancel' }]
   ], resize_keyboard: true, is_persistent: true };
