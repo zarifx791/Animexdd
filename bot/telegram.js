@@ -39,6 +39,26 @@ function keyboard(lang) {
     [{ text: bn ? '❌ বাতিল' : '❌ Cancel' }]
   ], resize_keyboard: true, is_persistent: true };
 }
+async function sendGuide(chatId, lang) {
+  const bn = lang === 'bn';
+  const pages = bn ? [
+    '📖 Animexd Smart Uploader — সহজ গাইড\n\nএই Bot দিয়ে Anime খোঁজা, অনুমোদিত Provider থেকে episode source খোঁজার job তৈরি, এবং candidate review করা যায়। এটি private admin bot।',
+    '➕ Anime যোগ করার নিয়ম\n১) “➕ Anime যোগ করুন” চাপো।\n২) Anime-এর নাম পাঠাও।\n৩) Automatic, Manual বা Both বেছে নাও।\n• Automatic: চালু ও অনুমোদিত Provider-এ খোঁজে।\n• Manual: অনুমোদিত Provider-এর HTTPS URL দিতে হয়।\n• Both: দুই পদ্ধতি ব্যবহার করে।',
+    '🔎 Anime খুঁজুন\n“🔎 Anime খুঁজুন” চাপো, তারপর নাম পাঠাও। Bot AniList থেকে poster ও তথ্য দেখাবে। পছন্দ হলে দেখানো AniList ID দিয়ে /createanime ID পাঠিয়ে Anime page তৈরি করো। শুধু search করলেই page তৈরি হয় না।',
+    '📋 Review ও নিরাপদ Publish\n“📋 Review” অথবা /review JOB_ID দিয়ে pending candidate দেখো।\n/approve CANDIDATE_ID — candidate approve করে।\n/reject CANDIDATE_ID — candidate reject করে।\nমনে রেখো: approve করা মানেই episode publish নয়; এই version-এ review action নিজে থেকে publish করে না।',
+    '📊 Status, Provider ও Job control\n“📊 Status” বা /status দিয়ে job-এর অবস্থা দেখো।\n“📡 Providers” বা /providers দিয়ে configured provider দেখো।\n/pause JOB_ID — job থামাও।\n/resume JOB_ID — paused job চালাও।\n/cancel JOB_ID — job cancel করো।',
+    '🆘 দরকারি কমান্ড\n/start — Main menu\n/guide — এই Guide\n/help — Help/menu\n/myid — Telegram ID দেখায়\nকোনো সমস্যা হলে job ID ও error message রেখে Admin-কে জানাও। শুধু permission-confirmed ও অনুমোদিত source ব্যবহার করো।'
+  ] : [
+    '📖 Animexd Smart Uploader — Quick Guide\n\nUse this bot to search anime, create episode-discovery jobs with approved providers, and review candidates. This is a private admin bot.',
+    '➕ Add anime\n1) Tap “➕ Add anime”.\n2) Send the anime title.\n3) Choose Automatic, Manual, or Both.\n• Automatic: searches enabled, approved providers.\n• Manual: requires an HTTPS URL from an approved provider.\n• Both: uses both methods.',
+    '🔎 Find anime\nTap “🔎 Find anime” and send a title. The bot shows AniList posters and details. To create a page, use the displayed AniList ID: /createanime ID. Searching alone does not create a page.',
+    '📋 Review safely\nUse “📋 Review” or /review JOB_ID to view pending candidates.\n/approve CANDIDATE_ID — marks a candidate approved.\n/reject CANDIDATE_ID — marks it rejected.\nImportant: approval does not publish an episode; this version only records the review decision.',
+    '📊 Status, providers, and job controls\nUse “📊 Status” or /status to inspect jobs.\nUse “📡 Providers” or /providers to view configured providers.\n/pause JOB_ID\n/resume JOB_ID\n/cancel JOB_ID',
+    '🆘 Useful commands\n/start — Main menu\n/guide — This guide\n/help — Help/menu\n/myid — Show your Telegram ID\nIf something fails, keep the Job ID and error message for the admin. Use only permission-confirmed, authorized sources.'
+  ];
+  for (const page of pages) await send(chatId, page);
+}
+
 async function showMenu(chatId, lang) {
   const bn = lang === 'bn';
   return telegram('sendMessage', { chat_id: chatId, text: bn ? 'Animexd Smart Uploader-এ স্বাগতম! নিচের বাটন চাপ দিয়ে কাজ শুরু করো।' : 'Welcome to Animexd Smart Uploader! Tap a button to get started.', reply_markup: keyboard(lang) });
@@ -70,7 +90,7 @@ async function guidedFlow(chatId, actorId, text, lang) {
 
 const BOT_COMMANDS = [
   { command: 'start', description: 'Open Animexd uploader menu' },
-  { command: 'help', description: 'Show all commands and help' },
+  { command: 'help', description: 'Show the main menu' },\n  { command: 'guide', description: 'Show the step-by-step user guide' },
   { command: 'newjob', description: 'Create a full-anime discovery job' },
   { command: 'newseason', description: 'Create a season discovery job' },
   { command: 'manual', description: 'Add one approved manual source URL' },
@@ -314,7 +334,7 @@ async function handle(message) {
   if (message.text.trim() === '🇬🇧 English') { userLanguages.set(key, 'en'); userFlows.delete(key); return showMenu(chatId, 'en'); }
   const lang = langFor(chatId);
   const txt = message.text.trim();
-  if (txt === '/start' || txt === '/help' || txt === (lang === 'bn' ? '❔ সাহায্য' : '❔ Help')) { userFlows.delete(key); return showMenu(chatId, lang); }
+  if (txt === '/guide' || txt === '📖 Guide') { userFlows.delete(key); return sendGuide(chatId, lang); }\n  if (txt === '/start' || txt === '/help' || txt === (lang === 'bn' ? '❔ সাহায্য' : '❔ Help')) { userFlows.delete(key); return showMenu(chatId, lang); }
   if (txt === (lang === 'bn' ? '➕ Anime যোগ করুন' : '➕ Add anime')) { userFlows.set(key, { step: 'title' }); return send(chatId, lang === 'bn' ? 'কোন Anime-এর episode খুঁজব? নাম লিখে পাঠাও।' : 'Which anime should I search episodes for? Send its title.'); }
   if (txt === (lang === 'bn' ? '🔎 Anime খুঁজুন' : '🔎 Find anime')) { userFlows.set(key, { step: 'find' }); return send(chatId, lang === 'bn' ? 'Anime-এর নাম লিখে পাঠাও।' : 'Send an anime title to search on AniList.'); }
   if (txt === '📋 Review') return reviewQueue(chatId);
