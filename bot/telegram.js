@@ -246,18 +246,26 @@ async function status(chatId, id) {
 }
 
 async function reviewQueue(chatId, jobId) {
-  let jobQuery = db.from('uploader_jobs')
-    .select('id,anime_title,status,total_candidates');
-  if (jobId) {
-    if (!safeId(jobId)) return send(chatId, 'Invalid Job ID. Use /status to copy the full Job ID.');
-    jobQuery = jobQuery.eq('id', jobId);
-  } else {
-    jobQuery = jobQuery.eq('status', 'awaiting_approval').order('created_at', { ascending: false }).limit(1);
+  let selectedJobId = jobId;
+  if (selectedJobId && !safeId(selectedJobId)) {
+    return send(chatId, 'Invalid Job ID. Use /status to copy the full Job ID.');
   }
-  const { data: jobRows, error: jobError } = await jobQuery;
+  if (!selectedJobId) {
+    const { data: pendingRows, error: pendingError } = await db.from('uploader_candidates')
+      .select('job_id').eq('review_status', 'pending')
+      .order('created_at', { ascending: false }).limit(1);
+    if (pendingError) throw pendingError;
+    selectedJobId = pendingRows?.[0]?.job_id;
+    if (!selectedJobId) {
+      return send(chatId, 'No candidates are waiting for review. Send /status to see recent jobs.');
+    }
+  }
+  const { data: jobRows, error: jobError } = await db.from('uploader_jobs')
+    .select('id,anime_title,status,total_candidates')
+    .eq('id', selectedJobId).limit(1);
   if (jobError) throw jobError;
   const job = jobRows?.[0];
-  if (!job) return send(chatId, jobId ? 'Job not found.' : 'No jobs are waiting for review. Send /status to see recent jobs.');
+  if (!job) return send(chatId, 'Job not found. Send /status to see recent jobs.');
   const { data, error } = await db.from('uploader_candidates')
     .select('id,episode_number,episode_title,language_label,source_host,source_url,validation_status')
     .eq('job_id', job.id).eq('review_status', 'pending')
@@ -276,7 +284,7 @@ async function reviewQueue(chatId, jobId) {
     '\n\n' + lines.join('\n\n') +
     '\n\nApprove: /approve CANDIDATE_ID' +
     '\nReject: /reject CANDIDATE_ID' +
-    '\nReview next batch with /review ' + jobId +
+    '\nReview next batch with /review ' + selectedJobId +
     '\nApproval only records your review; it does not publish episodes.');
 }
 
@@ -340,7 +348,13 @@ async function handle(message) {
   if (txt === '/start' || txt === '/help' || txt === (lang === 'bn' ? '❔ সাহায্য' : '❔ Help')) { userFlows.delete(key); return showMenu(chatId, lang); }
   if (txt === (lang === 'bn' ? '➕ Anime যোগ করুন' : '➕ Add anime')) { userFlows.set(key, { step: 'title' }); return send(chatId, lang === 'bn' ? 'কোন Anime-এর episode খুঁজব? নাম লিখে পাঠাও।' : 'Which anime should I search episodes for? Send its title.'); }
   if (txt === (lang === 'bn' ? '🔎 Anime খুঁজুন' : '🔎 Find anime')) { userFlows.set(key, { step: 'find' }); return send(chatId, lang === 'bn' ? 'Anime-এর নাম লিখে পাঠাও।' : 'Send an anime title to search on AniList.'); }
-  if (txt === '📋 Review') return reviewQueue(chatId);
+  if (txt === '📋 Review') {
+    try { return await reviewQueue(chatId); }
+    catch (error) {
+      console.error('Telegram review button failed:', error.message || error);
+      return send(chatId, 'Could not load the review queue. Please try /review or /status.');
+    }
+  }
   if (txt === '📊 Status') return status(chatId);
   if (txt === '📡 Providers') return listProviders(chatId);
   if (userFlows.get(key)?.step === 'find' && !txt.startsWith('/')) { userFlows.delete(key); await findAnimeMetadata(chatId, txt); return showMenu(chatId, lang); }
