@@ -1,30 +1,41 @@
-# Animexd — Render-ready starter
+# Animexd
 
-A Node.js/Express anime episode site with a public episode page and password-protected admin page.
+A mobile-friendly anime discovery and episode platform built with Node.js, Express, and Supabase. The repository also contains the private admin panel and Telegram Smart Uploader.
 
-## Important security note
-This starter includes a temporary default admin password so it can boot without Render environment settings:
+## Deploy on Render
 
-- Admin page: `/admin.html`
-- Temporary password: `AnimeXD@2026`
-
-**Make the GitHub repository PRIVATE before uploading these files**, because the temporary password is present in the source code. Change the password before sharing the website publicly. In Render, you can later add `ADMIN_PASSWORD` and `SESSION_SECRET` environment variables to override the defaults.
-
-## Render settings
-- Runtime: Node
+- Runtime: Node.js 22
 - Build command: `npm install`
 - Start command: `npm start`
+- The service listens on Render's `PORT` environment variable.
 
-The server listens on `process.env.PORT` (Render supplies this automatically).
+## Required environment variables
 
-## Files
-- `public/index.html` — public episode catalogue
-- `public/admin.html` — admin panel
+Set these in the Render service dashboard:
+
+- `SUPABASE_URL`
+- `SUPABASE_SERVICE_ROLE_KEY`
+- `ADMIN_PASSWORD`
+- `SESSION_SECRET`
+
+Optional Telegram uploader variables:
+
+- `TELEGRAM_BOT_TOKEN`
+- `TELEGRAM_ADMIN_IDS`
+- `RUN_UPLOADER_WORKER`
+
+Never commit passwords, API keys, service-role keys, or bot tokens to this repository. The admin login is disabled until `ADMIN_PASSWORD` is configured in the hosting environment.
+
+## Storage
+
+Episode videos, posters, and screenshots are stored in the Supabase Storage bucket `animexd-media`. Render's local filesystem is not used as permanent media storage.
+
+Only upload or distribute anime videos and other media that you own or have permission to distribute.
+
+## Main project areas
+
+- `public/` — public catalogue, anime detail, movie, and watch pages
+- `private-admin.html` — private admin interface
 - `server.js` — web server and API
-- `data/episodes.json` — episode metadata
-- `uploads/` — uploaded videos
-
-## Storage warning
-Render's free service filesystem is ephemeral. Videos and episode metadata saved locally may be lost when the service restarts or redeploys. This is for testing; reliable public use needs persistent storage.
-
-Only upload/distribute anime videos you own or have permission to distribute.
+- `bot/` — Telegram Smart Uploader and provider adapters
+- `supabase/migrations/` — database migrations
