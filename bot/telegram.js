@@ -46,14 +46,14 @@ async function sendGuide(chatId, lang) {
     '📖 Animexd Smart Uploader — সহজ গাইড\n\nএই Bot দিয়ে Anime খোঁজা, অনুমোদিত Provider থেকে episode source খোঁজার job তৈরি, এবং candidate review করা যায়। এটি private admin bot।',
     '➕ Anime যোগ করার নিয়ম\n১) “➕ Anime যোগ করুন” চাপো।\n২) Anime-এর নাম পাঠাও।\n৩) Automatic, Manual বা Both বেছে নাও।\n• Automatic: চালু ও অনুমোদিত Provider-এ খোঁজে।\n• Manual: অনুমোদিত Provider-এর HTTPS URL দিতে হয়।\n• Both: দুই পদ্ধতি ব্যবহার করে।',
     '🔎 Anime খুঁজুন\n“🔎 Anime খুঁজুন” চাপো, তারপর নাম পাঠাও। Bot AniList থেকে poster ও তথ্য দেখাবে। পছন্দ হলে দেখানো AniList ID দিয়ে /createanime ID পাঠিয়ে Anime page তৈরি করো। শুধু search করলেই page তৈরি হয় না।',
-    '📋 Review ও নিরাপদ Publish\n“📋 Review” অথবা /review JOB_ID দিয়ে pending candidate দেখো।\n/approve CANDIDATE_ID — candidate approve করে।\n/reject CANDIDATE_ID — candidate reject করে।\nমনে রেখো: approve করা মানেই episode publish নয়; এই version-এ review action নিজে থেকে publish করে না।',
+    '📋 Review ও Batch Publish\n/review JOB_ID — pending candidate দেখো।\n/approve CANDIDATE_ID — একটি candidate approve করে।\n/approve-batch JOB_ID — eligible batch-এর preview দেখায়।\n/approve-batch JOB_ID CONFIRM — যাচাই করা batch approve করে।\n/publish-batch JOB_ID SERIES_ID — approved episode একসঙ্গে publish করে।\nশুধু অনুমতিপ্রাপ্ত source ও সঠিক episode numbering নিশ্চিত হওয়ার পর CONFIRM দেবে।',
     '📊 Status, Provider ও Job control\n“📊 Status” বা /status দিয়ে job-এর অবস্থা দেখো।\n“📡 Providers” বা /providers দিয়ে configured provider দেখো।\n/pause JOB_ID — job থামাও।\n/resume JOB_ID — paused job চালাও।\n/cancel JOB_ID — job cancel করো।',
     '🆘 দরকারি কমান্ড\n/start — Main menu\n/guide — এই Guide\n/help — Help/menu\n/myid — Telegram ID দেখায়\nকোনো সমস্যা হলে job ID ও error message রেখে Admin-কে জানাও। শুধু permission-confirmed ও অনুমোদিত source ব্যবহার করো।'
   ] : [
     '📖 Animexd Smart Uploader — Quick Guide\n\nUse this bot to search anime, create episode-discovery jobs with approved providers, and review candidates. This is a private admin bot.',
     '➕ Add anime\n1) Tap “➕ Add anime”.\n2) Send the anime title.\n3) Choose Automatic, Manual, or Both.\n• Automatic: searches enabled, approved providers.\n• Manual: requires an HTTPS URL from an approved provider.\n• Both: uses both methods.',
     '🔎 Find anime\nTap “🔎 Find anime” and send a title. The bot shows AniList posters and details. To create a page, use the displayed AniList ID: /createanime ID. Searching alone does not create a page.',
-    '📋 Review safely\nUse “📋 Review” or /review JOB_ID to view pending candidates.\n/approve CANDIDATE_ID — marks a candidate approved.\n/reject CANDIDATE_ID — marks it rejected.\nImportant: approval does not publish an episode; this version only records the review decision.',
+    '📋 Review and batch publishing\n/review JOB_ID — view pending candidates.\n/approve CANDIDATE_ID — approve one candidate.\n/approve-batch JOB_ID — preview eligible candidates.\n/approve-batch JOB_ID CONFIRM — approve the checked batch.\n/publish-batch JOB_ID SERIES_ID — publish approved episodes in a batch.\nOnly confirm after checking source permission and episode numbering.',
     '📊 Status, providers, and job controls\nUse “📊 Status” or /status to inspect jobs.\nUse “📡 Providers” or /providers to view configured providers.\n/pause JOB_ID\n/resume JOB_ID\n/cancel JOB_ID',
     '🆘 Useful commands\n/start — Main menu\n/guide — This guide\n/help — Help/menu\n/myid — Show your Telegram ID\nIf something fails, keep the Job ID and error message for the admin. Use only permission-confirmed, authorized sources.'
   ];
@@ -415,11 +415,18 @@ async function publishBatch(chatId, actorId, jobId, seriesId) {
   async function worker() {
     while (cursor < ready.length) {
       const item = ready[cursor++];
-      const result = await db.rpc('publish_uploader_candidate', {
-        p_candidate_id: item.id,
-        p_series_id: seriesId,
-        p_episode_number: Number(item.episode_number)
-      });
+      let result;
+      try {
+        result = await db.rpc('publish_uploader_candidate', {
+          p_candidate_id: item.id,
+          p_series_id: seriesId,
+          p_episode_number: Number(item.episode_number)
+        });
+      } catch (error) {
+        failed++;
+        if (errors.length < 5) errors.push('Episode ' + item.episode_number + ': ' + String(error?.message || error));
+        continue;
+      }
       if (result.error) {
         failed++;
         if (errors.length < 5) errors.push('Episode ' + item.episode_number + ': ' + result.error.message);
