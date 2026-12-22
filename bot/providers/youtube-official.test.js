@@ -18,7 +18,7 @@ const xml = `<?xml version="1.0"?>
 
 test('contains only the configured official channel identities', () => {
   assert.deepEqual(youtube.CHANNELS.map(x => x.handle), [
-    '@MuseIndiaChannel', '@MuseAsia', '@AniOneAsia', '@AniOneIN'
+    '@MuseIndiaChannel', '@Muse_HindiDub', '@MuseAsia', '@AniOneAsia', '@AniOneIN'
   ]);
 });
 
@@ -46,7 +46,7 @@ test('discover searches only official channel RSS and returns title matches', as
     return { ok: true, text: async () => xml };
   };
   const result = await youtube.discover({ animeTitle: 'Example Anime' }, fetchImpl);
-  assert.equal(calls.length, 4);
+  assert.equal(calls.length, 5);
   assert.equal(result.candidates.length, 1); // identical mock video IDs are deduplicated across channel feeds
   assert.ok(result.candidates.every(item => item.providerId === 'youtube-official'));
   assert.ok(result.notes.some(note => note.includes('latest public RSS uploads')));
@@ -64,7 +64,7 @@ test('reports feed failures without claiming discovery succeeded', async () => {
   }));
   assert.equal(failed.feedsSucceeded, 0);
   assert.equal(failed.candidates.length, 0);
-  assert.equal(failed.notes.filter(note => note.includes('feed failed')).length, 4);
+  assert.equal(failed.notes.filter(note => note.includes('feed failed')).length, 5);
 });
 
 test('continues with successful official feeds when one channel is unavailable', async () => {
@@ -74,6 +74,6 @@ test('continues with successful official feeds when one channel is unavailable',
     if (calls === 1) return { ok: false, status: 503, text: async () => '' };
     return { ok: true, text: async () => xml };
   });
-  assert.equal(partial.feedsSucceeded, 3);
+  assert.equal(partial.feedsSucceeded, 4);
   assert.equal(partial.candidates.length, 1);
 });
