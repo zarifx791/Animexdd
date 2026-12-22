@@ -100,6 +100,8 @@ const BOT_COMMANDS = [
   { command: 'status', description: 'Show recent jobs or one job' },
   { command: 'review', description: 'Review pending episode candidates' },
   { command: 'approve', description: 'Approve one candidate for review' },
+  { command: 'approve-batch', description: 'Preview or approve eligible candidates in a batch' },
+  { command: 'publish-batch', description: 'Publish approved candidates to an anime page' },
   { command: 'reject', description: 'Reject one candidate' },
   { command: 'providers', description: 'Show configured providers' },
   { command: 'findanime', description: 'Search AniList and preview anime details' },
@@ -313,6 +315,146 @@ async function reviewCandidate(chatId, actorId, candidateId, decision) {
     '\nNo episode was published.');
 }
 
+async function approveBatch(chatId, actorId, jobId, confirmation) {
+  if (!/^job_[a-f0-9]{32}$/.test(String(jobId || ''))) {
+    return send(chatId, 'Usage: /approve-batch JOB_ID [CONFIRM]');
+  }
+  const { data: job, error: jobError } = await db.from('uploader_jobs')
+    .select('id,anime_title').eq('id', jobId).maybeSingle();
+  if (jobError) throw jobError;
+  if (!job) return send(chatId, 'Job not found.');
+
+  const { data: candidates, error: candidateError } = await db.from('uploader_candidates')
+    .select('id,provider_id,episode_number,language_label,source_url,validation_status,review_status')
+    .eq('job_id', jobId).eq('review_status', 'pending')
+    .order('episode_number', { ascending: true }).limit(500);
+  if (candidateError) throw candidateError;
+  if (!candidates?.length) return send(chatId, 'No pending candidates in this job.');
+
+  const { data: providers, error: providerError } = await db.from('uploader_providers')
+    .select('id,allowed_hosts').eq('permission_confirmed', true);
+  if (providerError) throw providerError;
+  const providerMap = new Map((providers || []).map(p => [p.id, p]));
+  const grouped = new Map();
+  let skipped = 0;
+  for (const c of candidates) {
+    let url;
+    try { url = new URL(c.source_url); } catch { skipped++; continue; }
+    const host = url.hostname.toLowerCase().replace(/^www\./, '').replace(/\.$/, '');
+    const provider = providerMap.get(c.provider_id);
+    const hostAllowed = provider && (provider.allowed_hosts || []).some(h => {
+      const allowed = String(h).toLowerCase().replace(/^www\./, '');
+      return host === allowed || host.endsWith('.' + allowed);
+    });
+    const badValidation = ['invalid', 'unavailable', 'blocked', 'duplicate'].includes(c.validation_status);
+    const episode = Number(c.episode_number);
+    if (url.protocol !== 'https:' || !hostAllowed || badValidation || !Number.isFinite(episode) || episode <= 0) {
+      skipped++;
+      continue;
+    }
+    const key = episode + '|' + String(c.language_label || '').toLowerCase();
+    if (!grouped.has(key)) grouped.set(key, []);
+    grouped.get(key).push(c);
+  }
+  const eligible = [];
+  for (const group of grouped.values()) {
+    if (group.length === 1) eligible.push(group[0]);
+    else skipped += group.length;
+  }
+  if (!eligible.length) {
+    return send(chatId, job.anime_title + '\nNo unambiguous, permission-allowlisted candidates are eligible for batch approval. Skipped: ' + skipped + '.');
+  }
+  if (String(confirmation || '').toUpperCase() !== 'CONFIRM') {
+    return send(chatId, 'Batch approval preview — ' + job.anime_title +
+      '\nPending: ' + candidates.length + ' | Eligible: ' + eligible.length + ' | Skipped: ' + skipped +
+      '\n\nThis will approve candidates with unique episode number/language pairs and a permission-confirmed provider host. Invalid, unavailable, blocked, duplicate, unmapped, or ambiguous candidates are skipped.' +
+      '\n\nOnly continue if you have checked source authorization and episode numbering:' +
+      '\n/approve-batch ' + jobId + ' CONFIRM');
+  }
+  const ids = eligible.map(c => c.id);
+  const { data: changed, error } = await db.from('uploader_candidates')
+    .update({ review_status: 'approved', updated_at: new Date().toISOString() })
+    .in('id', ids).eq('review_status', 'pending').select('id');
+  if (error) throw error;
+  const approved = changed?.length || 0;
+  await audit(jobId, actorId, 'candidate_batch_approved',
+    'Batch approval recorded for ' + approved + ' candidates; ' + skipped + ' candidates skipped.');
+  return send(chatId, 'Batch approval complete — ' + job.anime_title +
+    '\nApproved: ' + approved + ' | Skipped: ' + skipped +
+    '\nNo episodes have been published yet.' +
+    '\nNext: /publish-batch ' + jobId + ' SERIES_ID');
+}
+
+async function publishBatch(chatId, actorId, jobId, seriesId) {
+  if (!/^job_[a-f0-9]{32}$/.test(String(jobId || '')) || !safeId(seriesId)) {
+    return send(chatId, 'Usage: /publish-batch JOB_ID SERIES_ID');
+  }
+  const { data: series, error: seriesError } = await db.from('anime_series')
+    .select('id,title').eq('id', seriesId).maybeSingle();
+  if (seriesError) throw seriesError;
+  if (!series) return send(chatId, 'Anime page not found. Use the Series ID returned by /createanime.');
+
+  const { data: candidates, error } = await db.from('uploader_candidates')
+    .select('id,episode_number,validation_status')
+    .eq('job_id', jobId).eq('review_status', 'approved')
+    .order('episode_number', { ascending: true }).limit(500);
+  if (error) throw error;
+  if (!candidates?.length) return send(chatId, 'No approved candidates are ready to publish for this job.');
+  const ready = candidates.filter(c => Number.isFinite(Number(c.episode_number)) &&
+    Number(c.episode_number) > 0 &&
+    !['invalid', 'unavailable', 'blocked', 'duplicate'].includes(c.validation_status));
+  const skipped = candidates.length - ready.length;
+  if (!ready.length) return send(chatId, 'No approved candidates have a valid episode number. Skipped: ' + skipped + '.');
+
+  await send(chatId, 'Publishing batch to "' + series.title + '"…\nReady: ' + ready.length + ' | Skipped: ' + skipped);
+  let cursor = 0;
+  let published = 0;
+  let alreadyPublished = 0;
+  let failed = 0;
+  const errors = [];
+  async function worker() {
+    while (cursor < ready.length) {
+      const item = ready[cursor++];
+      const result = await db.rpc('publish_uploader_candidate', {
+        p_candidate_id: item.id,
+        p_series_id: seriesId,
+        p_episode_number: Number(item.episode_number)
+      });
+      if (result.error) {
+        failed++;
+        if (errors.length < 5) errors.push('Episode ' + item.episode_number + ': ' + result.error.message);
+      } else if (result.data?.alreadyPublished) {
+        alreadyPublished++;
+      } else if (result.data?.published) {
+        published++;
+      } else {
+        failed++;
+        if (errors.length < 5) errors.push('Episode ' + item.episode_number + ': unexpected publish response');
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(3, ready.length) }, () => worker()));
+  const { data: job, error: readJobError } = await db.from('uploader_jobs')
+    .select('error_count').eq('id', jobId).maybeSingle();
+  if (readJobError) throw readJobError;
+  const hasIssues = failed > 0 || skipped > 0;
+  const { error: updateError } = await db.from('uploader_jobs').update({
+    status: hasIssues ? 'completed_with_errors' : 'completed',
+    error_count: Number(job?.error_count || 0) + failed,
+    finished_at: new Date().toISOString(),
+    updated_at: new Date().toISOString()
+  }).eq('id', jobId);
+  if (updateError) throw updateError;
+  await audit(jobId, actorId, 'candidate_batch_published',
+    'Batch publish finished: ' + published + ' new, ' + alreadyPublished + ' already published, ' + failed + ' failed, ' + skipped + ' skipped.');
+  return send(chatId, 'Batch publish report — ' + series.title +
+    '\nNewly published: ' + published +
+    '\nAlready published: ' + alreadyPublished +
+    '\nFailed: ' + failed +
+    '\nSkipped: ' + skipped +
+    (errors.length ? '\n\nFirst errors:\n' + errors.join('\n') : ''));
+}
+
 async function setJobStatus(chatId, actorId, id, action) {
   if (!safeId(id)) return send(chatId, 'Please provide a valid job ID.');
   const allowed = { pause: ['queued', 'discovering', 'validating'], resume: ['paused'], cancel: ['queued', 'paused', 'awaiting_approval', 'discovering', 'validating'] };
@@ -373,7 +515,7 @@ async function handle(message) {
         '/both Anime Name | https://approved-host/... — approved providers + manual source\n' +
         '/myid — show your numeric Telegram ID for the private admin allowlist\n' +
         '/status — latest jobs\n/status JOB_ID — one job\n' +
-        '/review JOB_ID — show pending candidates\n/approve CANDIDATE_ID\n/reject CANDIDATE_ID\n' +
+        '/review JOB_ID — show pending candidates\n/approve CANDIDATE_ID\n/approve-batch JOB_ID [CONFIRM]\n/publish-batch JOB_ID SERIES_ID\n/reject CANDIDATE_ID\n' +
         '/pause JOB_ID\n/resume JOB_ID\n/cancel JOB_ID\n\n' +
         'Jobs start in Approval Mode. No episode is published automatically by this first version.');
     }
@@ -392,6 +534,8 @@ async function handle(message) {
     }
     if (command === '/providers') return await listProviders(chatId);
     if (command === '/review') return await reviewQueue(chatId, args[0]);
+    if (command === '/approve-batch') return await approveBatch(chatId, actorId, args[0], args[1]);
+    if (command === '/publish-batch') return await publishBatch(chatId, actorId, args[0], args[1]);
     if (command === '/approve' || command === '/reject') return await reviewCandidate(chatId, actorId, args[0], command.slice(1));
     if (command === '/status') return await status(chatId, args[0]);
     if (['/pause', '/resume', '/cancel'].includes(command)) return await setJobStatus(chatId, actorId, args[0], command.slice(1));
