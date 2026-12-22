@@ -100,8 +100,8 @@ const BOT_COMMANDS = [
   { command: 'status', description: 'Show recent jobs or one job' },
   { command: 'review', description: 'Review pending episode candidates' },
   { command: 'approve', description: 'Approve one candidate for review' },
-  { command: 'approve-batch', description: 'Preview or approve eligible candidates in a batch' },
-  { command: 'publish-batch', description: 'Publish approved candidates to an anime page' },
+  { command: 'approve_batch', description: 'Preview or approve eligible candidates in a batch' },
+  { command: 'publish_batch', description: 'Publish approved candidates to an anime page' },
   { command: 'reject', description: 'Reject one candidate' },
   { command: 'providers', description: 'Show configured providers' },
   { command: 'findanime', description: 'Search AniList and preview anime details' },
@@ -509,7 +509,7 @@ async function handle(message) {
   if (userFlows.get(key)?.step === 'find' && !txt.startsWith('/')) { userFlows.delete(key); await findAnimeMetadata(chatId, txt); return showMenu(chatId, lang); }
   if (await guidedFlow(chatId, actorId, txt, lang)) return;
   const [commandRaw, ...args] = message.text.trim().split(/\s+/);
-  const command = commandRaw.split('@')[0].toLowerCase();
+  const command = commandRaw.split('@')[0].toLowerCase().replace(/_/g, '-');
   try {
     if (command === '/start' || command === '/help') {
       return await send(chatId,
@@ -548,7 +548,19 @@ async function handle(message) {
     if (['/pause', '/resume', '/cancel'].includes(command)) return await setJobStatus(chatId, actorId, args[0], command.slice(1));
     return await send(chatId, 'Unknown command. Send /help for commands.');
   } catch (error) {
-    console.error('Telegram command failed:', error.message || error);
+    console.error('Telegram command failed:', {
+      name: error?.name || 'Error',
+      message: error?.message || String(error),
+      cause: error?.cause ? {
+        name: error.cause.name,
+        message: error.cause.message,
+        code: error.cause.code,
+        errno: error.cause.errno,
+        syscall: error.cause.syscall,
+        hostname: error.cause.hostname
+      } : null,
+      stack: error?.stack
+    });
     return await send(chatId, error?.message && /Usage:/.test(error.message)
       ? error.message
       : 'Could not complete that command. Please try again.');
