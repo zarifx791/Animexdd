@@ -2,6 +2,7 @@
 
 const CHANNELS = [
   { name: 'Muse India', handle: '@MuseIndiaChannel', channelId: 'UCYYhAzgWuxPauRXdPpLAX3Q' },
+  { name: 'Muse Hindi Dub', handle: '@Muse_HindiDub', channelId: 'UCA9nLwuoOjfMJMNt6fG5Rlw' },
   { name: 'Muse Asia', handle: '@MuseAsia', channelId: 'UCGbshtvS9t-8CW11W7TooQg' },
   { name: 'Ani-One Asia', handle: '@AniOneAsia', channelId: 'UC0wNSTMWIL3qaorLx0jie6A' },
   { name: 'Ani-One India', handle: '@AniOneIN', channelId: 'UC67pLBZ_z4Gd46t6mW7uHjA' }
