@@ -14,13 +14,13 @@ function normalizeTitle(value) {
 function resolveAnimeRequest(value) {
   const original = String(value || '').trim().replace(/\s+/g, ' ');
   const normalized = normalizeTitle(original);
-  const isDub = /\b(dub|dubbed|dubbing|hindi|bangla|bengali|english)\b/i.test(original);
+  const isDub = /\b(dub|dubbed|dubed|dubbing|hindi|bangla|bengali|english)\b/i.test(original);
   const isSub = /\b(sub|subbed|subtitle|subtitles)\b/i.test(original);
   const cleaned = original
     .replace(/\bseason\s*\d+\b/ig, ' ')
     .replace(/\b(?:s|season)\s*\d+\b/ig, ' ')
     .replace(/\b(?:part|cour)\s*\d+\b/ig, ' ')
-    .replace(/\b(?:dub|dubbed|dubbing|sub|subbed|subtitle|subtitles|hindi|bangla|bengali|english|japanese|audio|voice)\b/ig, ' ')
+    .replace(/\b(?:dub|dubbed|dubed|dubbing|sub|subbed|subtitle|subtitles|hindi|bangla|bengali|english|japanese|audio|voice)\b/ig, ' ')
     .replace(/[()[\]{}]/g, ' ')
     .replace(/\s+/g, ' ').trim();
   const cleanKey = normalizeTitle(cleaned);
