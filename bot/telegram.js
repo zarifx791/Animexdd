@@ -504,8 +504,20 @@ async function handle(message) {
       return send(chatId, 'Could not load the review queue. Please try /review or /status.');
     }
   }
-  if (txt === '📊 Status') return status(chatId);
-  if (txt === '📡 Providers') return listProviders(chatId);
+  if (txt === '📊 Status') {
+    try { return await status(chatId); }
+    catch (error) {
+      console.error('Telegram status button failed:', error.message || error);
+      return send(chatId, 'Could not load status. Please try /status again.');
+    }
+  }
+  if (txt === '📡 Providers') {
+    try { return await listProviders(chatId); }
+    catch (error) {
+      console.error('Telegram providers button failed:', error.message || error);
+      return send(chatId, 'Could not load providers. Please try /providers again.');
+    }
+  }
   if (userFlows.get(key)?.step === 'find' && !txt.startsWith('/')) { userFlows.delete(key); await findAnimeMetadata(chatId, txt); return showMenu(chatId, lang); }
   if (await guidedFlow(chatId, actorId, txt, lang)) return;
   const [commandRaw, ...args] = message.text.trim().split(/\s+/);
