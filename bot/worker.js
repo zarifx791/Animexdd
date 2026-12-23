@@ -127,6 +127,8 @@ async function processJob(job) {
           for (const candidate of built.candidates) {
             rows.push(toCandidateRow(job, {
               ...candidate,
+              episodeTitle: candidate.episodeTitle || 'Episode ' + candidate.episodeNumber,
+              languageLabel: animeRequest.requestedLanguage,
               metadata: { ...(candidate.metadata || {}), anilistId: selected.anilistId, animeTitle: selected.title }
             }));
           }
