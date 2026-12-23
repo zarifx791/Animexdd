@@ -4,6 +4,7 @@ const crypto = require('node:crypto');
 const { createConfiguredProviderRegistry } = require('./providers');
 const { parsePublicHttpsUrl } = require('./url-safety');
 const youtubeOfficial = require('./providers/youtube-official');
+const { resolveAnimeRequest } = require('./anime-title');
 
 const pollMs = Math.max(5000, Number(process.env.UPLOADER_POLL_MS || 15000));
 const batchSize = Math.min(500, Math.max(1, Number(process.env.UPLOADER_BATCH_SIZE || 500)));
@@ -50,6 +51,7 @@ function toCandidateRow(job, item) {
 
 async function processJob(job) {
   const options = { ...(job.options || {}) };
+  const animeRequest = resolveAnimeRequest(job.anime_title);
   const rows = [];
   const notes = [];
 
@@ -101,8 +103,8 @@ async function processJob(job) {
           continue;
         }
         if (provider.adapter_key === 'aniembed') {
-          const search = await adapter.discover({ animeTitle: job.anime_title });
-          const exact = exactTitleMatch(search.matches, job.anime_title);
+          const search = await adapter.discover({ animeTitle: animeRequest.searchTitle });
+          const exact = exactTitleMatch(search.matches, animeRequest.searchTitle);
           if (exact.length !== 1) {
             options.discoveryMatches = search.matches;
             options.discoveryNeedsSelection = true;
@@ -111,6 +113,8 @@ async function processJob(job) {
           }
           const selected = exact[0];
           options.selectedAnime = selected;
+          options.language = animeRequest.language;
+          options.requestedLanguage = animeRequest.requestedLanguage;
           if (!Number.isSafeInteger(Number(selected.episodeCount)) || selected.episodeCount < 1 || selected.episodeCount > batchSize) {
             notes.push('AniEmbed: episode count is unknown or exceeds batch size; split or review this job.');
             continue;
@@ -118,7 +122,7 @@ async function processJob(job) {
           const built = await adapter.discover({
             animeTitle: selected.title, anilistId: selected.anilistId,
             episodeCount: selected.episodeCount,
-            language: options.language === 'dub' ? 'dub' : 'sub'
+            language: animeRequest.language
           });
           for (const candidate of built.candidates) {
             rows.push(toCandidateRow(job, {
