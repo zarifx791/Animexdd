@@ -132,7 +132,7 @@ async function processJob(job) {
           }
           notes.push('AniEmbed generated ' + built.candidates.length + ' documented embed URLs; playback availability is not verified.');
         } else {
-          const found = await adapter.discover({ animeTitle: job.anime_title });
+          const found = await adapter.discover({ animeTitle: animeRequest.searchTitle });
           if (provider.adapter_key === 'youtube-official' && found.feedsSucceeded === 0) {
             throw new Error('All configured official YouTube channel feeds failed; no discovery result could be verified.');
           }
