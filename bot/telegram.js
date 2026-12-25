@@ -226,15 +226,27 @@ async function listProviders(chatId) {
     .order('name', { ascending: true });
   if (error) throw error;
   if (!data?.length) return send(chatId, 'No providers are configured yet. Run the Smart Uploader Supabase migration first.');
-  const lines = data.map(provider => {
+
+  const websites = data.filter(provider => provider.id !== 'youtube-official');
+  const youtube = data.filter(provider => provider.id === 'youtube-official');
+  const format = provider => {
     const state = !provider.permission_confirmed ? 'permission not confirmed' :
       provider.enabled ? 'enabled' : 'registered, adapter/setup pending';
-    return provider.name + ' — ' + state + '\nHosts: ' + (provider.allowed_hosts || []).join(', ');
-  });
-  return send(chatId, 'Configured providers\n\n' + lines.join('\n\n') +
-    '\n\nAutomatic mode searches enabled providers. Manual mode uses the URL you provide.');
+    return provider.name + ' — ' + state + '\nHost: ' + (provider.allowed_hosts || []).join(', ') +
+      (provider.notes ? '\nNote: ' + provider.notes : '');
+  };
+  const sections = [];
+  sections.push('WEBSITE PROVIDERS (' + websites.length + ')');
+  sections.push(websites.length ? websites.map(format).join('\n\n') : 'No website adapters configured.');
+  sections.push('YOUTUBE CHANNEL PROVIDERS (' + youtube.length + ')');
+  sections.push(youtube.length ? youtube.map(format).join('\n\n') : 'No YouTube channel provider configured.');
+  sections.push('WEBSITE DIRECTORY (manual visit only; not episode adapters)\n' +
+    'Crunchyroll — crunchyroll.com (subscription/catalogue availability varies)\n' +
+    'Netflix — netflix.com (subscription/catalogue availability varies)\n' +
+    'Anime-Planet — anime-planet.com (legal discovery/partner catalogue; regional availability varies)');
+  sections.push('Automatic mode searches only enabled adapters. Directory sites are not crawled or embedded. Manual mode accepts only configured allowlisted hosts. Candidate links still require review; no episode is published automatically.');
+  return send(chatId, 'Configured source groups\n\n' + sections.join('\n\n'));
 }
-
 async function status(chatId, id) {
   let query = db.from('uploader_jobs').select('id,anime_title,job_scope,season_number,source_mode,status,total_candidates,published_count,error_count,created_at')
     .order('created_at', { ascending: false }).limit(5);
