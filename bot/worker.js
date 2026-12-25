@@ -132,7 +132,7 @@ async function processJob(job) {
               metadata: { ...(candidate.metadata || {}), anilistId: selected.anilistId, animeTitle: selected.title }
             }));
           }
-          notes.push('AniEmbed generated ' + built.candidates.length + ' documented embed URLs; playback availability is not verified.');
+          notes.push('AniEmbed generated ' + built.candidates.length + ' URL-pattern candidates from AniList metadata; provider catalogue existence, licensing and playback are not verified.');
         } else {
           const found = await adapter.discover({ animeTitle: animeRequest.searchTitle });
           if (provider.adapter_key === 'youtube-official' && found.feedsSucceeded === 0) {
