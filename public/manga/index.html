@@ -71,7 +71,7 @@ dialog{border-color:#d8cbbd;background:#fffdf8;color:#283147;box-shadow:0 25px 9
 const API='https://graphql.anilist.co';
 const grid=document.getElementById('grid'),featured=document.getElementById('featured'),loadMore=document.getElementById('loadMore'),query=document.getElementById('query'),sort=document.getElementById('sort'),dialog=document.getElementById('detailDialog');
 let page=1,genre='',search='',busy=false,lastItems=[];
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const esc=s=>String(s == null ? '' : s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clean=s=>String(s||'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();
 function gql(query,variables){return fetch(API,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({query,variables})}).then(async r=>{const d=await r.json();if(!r.ok||d.errors)throw Error((d.errors && d.errors[0] && d.errors[0].message)||'Catalogue service unavailable');return d.data})}
 const fields='id title { romaji english native } coverImage { extraLarge large } description(asHtml:false) genres averageScore popularity status format chapters volumes startDate { year } staff(perPage:3,sort:RELEVANCE) { edges { role node { name { full } } } } externalLinks { url site type language } siteUrl';
