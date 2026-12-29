@@ -57,7 +57,50 @@ img{content-visibility:auto}
 .navlink{border-color:transparent}.navlink:first-child{background:linear-gradient(110deg,#6723c7,#9d27df);color:#fff}
 @media(max-width:850px){.home-row{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:600px){.home-row{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.home-row .poster{aspect-ratio:3/4}.home-row .card h3{font-size:12px}.home-section{margin:22px 0 28px}.home-more{padding:8px 11px}.navlinks .navlink{font-size:10px}}
-.authOpen{border-color:#8b68c7;background:#35244b;color:#f1e6ff;font-weight:850;cursor:pointer}.authShade{position:fixed;inset:0;z-index:1000;background:#05040bd9;backdrop-filter:blur(9px);display:none;align-items:center;justify-content:center;padding:16px}.authShade.show{display:flex}.authCard{width:min(100%,430px);background:#171522;border:1px solid #55436e;border-radius:22px;padding:24px;box-shadow:0 24px 80px #000a;color:#f8f5ff;position:relative}.authCard h2{margin:0 0 5px;font-size:25px}.authSub{color:#aaa4bc;font-size:13px;margin:0 0 20px}.authClose{position:absolute;right:14px;top:12px;border:0;background:#292437;color:#fff;border-radius:10px;padding:7px 11px;cursor:pointer}.authForm{display:grid;gap:11px}.authForm input{width:100%;padding:13px 14px;border-radius:12px;border:1px solid #39334b;background:#100f18;color:#fff;outline:none}.authForm input:focus{border-color:#b18bff}.authSubmit{padding:13px;border:0;border-radius:12px;background:linear-gradient(100deg,#9064d7,#d05b9d);color:white;font-weight:900;cursor:pointer}.authSwitch,.authForgot{border:0;background:none;color:#c6a8ff;text-decoration:underline;cursor:pointer;padding:8px;font:inherit;font-size:13px}.authMessage{min-height:20px;color:#d7c7ff;font-size:13px;line-height:1.45}.authMessage.error{color:#ff9baf}.authUser{font-size:14px;color:#d8d1e6;margin:10px 0 18px;overflow-wrap:anywhere}@media(max-width:600px){.authOpen{padding:7px 9px;font-size:12px}.authCard{padding:22px 18px}}</style><script src="https://quge5.com/88/tag.min.js" data-zone="307190" async data-cfasync="false"></script>
+.authOpen{border-color:#8b68c7;background:#35244b;color:#f1e6ff;font-weight:850;cursor:pointer}.authShade{position:fixed;inset:0;z-index:1000;background:#05040bd9;backdrop-filter:blur(9px);display:none;align-items:center;justify-content:center;padding:16px}.authShade.show{display:flex}.authCard{width:min(100%,430px);background:#171522;border:1px solid #55436e;border-radius:22px;padding:24px;box-shadow:0 24px 80px #000a;color:#f8f5ff;position:relative}.authCard h2{margin:0 0 5px;font-size:25px}.authSub{color:#aaa4bc;font-size:13px;margin:0 0 20px}.authClose{position:absolute;right:14px;top:12px;border:0;background:#292437;color:#fff;border-radius:10px;padding:7px 11px;cursor:pointer}.authForm{display:grid;gap:11px}.authForm input{width:100%;padding:13px 14px;border-radius:12px;border:1px solid #39334b;background:#100f18;color:#fff;outline:none}.authForm input:focus{border-color:#b18bff}.authSubmit{padding:13px;border:0;border-radius:12px;background:linear-gradient(100deg,#9064d7,#d05b9d);color:white;font-weight:900;cursor:pointer}.authSwitch,.authForgot{border:0;background:none;color:#c6a8ff;text-decoration:underline;cursor:pointer;padding:8px;font:inherit;font-size:13px}.authMessage{min-height:20px;color:#d7c7ff;font-size:13px;line-height:1.45}.authMessage.error{color:#ff9baf}.authUser{font-size:14px;color:#d8d1e6;margin:10px 0 18px;overflow-wrap:anywhere}@media(max-width:600px){.authOpen{padding:7px 9px;font-size:12px}.authCard{padding:22px 18px}}
+/* Mobile layout refinement */
+@media(max-width:700px){
+  html,body{width:100%;max-width:100%;overflow-x:hidden}
+  .top{width:100%;overflow:hidden}
+  .nav{width:100%;max-width:100%;padding:10px 12px;gap:12px;justify-content:flex-start;overflow:hidden}
+  .brand{flex:0 0 auto;font-size:22px}
+  .navlinks{flex:1 1 0;min-width:0;max-width:100%;display:flex;gap:6px;overflow-x:auto;overflow-y:hidden;white-space:nowrap;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:2px 1px 7px}
+  .navlinks::-webkit-scrollbar{display:none}
+  .navlinks .navlink{flex:0 0 auto;white-space:nowrap;font-size:11px;padding:8px 10px}
+  .navlinks .authOpen{white-space:nowrap;min-width:max-content}
+  .moreWrap{flex:0 0 auto}
+  .hero,.searchrow,main{width:100%;max-width:100%;min-width:0}
+  .hero{padding:16px 12px 20px;margin-top:12px}
+  .heroBox{width:100%;max-width:100%;min-width:0;padding:24px 18px;border-radius:19px}
+  .heroBox.has-feature{min-height:330px;padding:24px 18px;background-position:center center}
+  .heroBox.has-feature h1{max-width:78%;font-size:clamp(27px,7.4vw,38px);line-height:1.08;overflow-wrap:anywhere}
+  .heroBox.has-feature p{max-width:78%;font-size:12px;line-height:1.5}
+  .heroBox.has-feature .spotlight{display:none}
+  .heroBox .actions{gap:8px;flex-wrap:wrap}
+  .heroBox .cta{font-size:12px;padding:11px 14px}
+  .heroBox .filterBtn{font-size:11px;padding:9px 12px}
+  .searchrow,main{padding-left:12px;padding-right:12px}
+  .search{width:100%;min-width:0;padding:14px 16px}
+  .filters{gap:7px;flex-wrap:nowrap;overflow-x:auto;padding:2px 0 7px;scrollbar-width:none}
+  .filters::-webkit-scrollbar{display:none}
+  .filters .filterBtn{flex:0 0 auto}
+  .selectTools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .selectTools select{width:100%;min-width:0;max-width:100%;font-size:12px;padding:11px 12px}
+  #myListToggle{width:100%;min-width:0;white-space:nowrap}
+  .section{align-items:center;flex-wrap:wrap}
+  .section h2{font-size:19px}
+  .home-row{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .home-row .card{min-width:0}
+  .adrail{display:none!important}
+}
+@media(max-width:390px){
+  .nav{gap:8px;padding-left:9px;padding-right:9px}
+  .brand{font-size:20px}
+  .navlinks .navlink{font-size:10px;padding:7px 8px}
+  .heroBox.has-feature{min-height:310px}
+  .heroBox.has-feature h1,.heroBox.has-feature p{max-width:82%}
+}
+</style><script src="https://quge5.com/88/tag.min.js" data-zone="307190" async data-cfasync="false"></script>
 <script data-cfasync="false" src="https://bauval.org/14/4e4dddda148e7e96150e716cb566dde7"></script>
 </head><body>
 <div class="top"><header class="nav"><a class="brand" href="/">Anime<span>xd</span></a><nav class="navlinks"><a class="navlink" href="/">Home</a><a class="navlink" href="#series">Browse</a><a class="navlink" href="/movies.html">Movies</a><a class="navlink" href="https://discord.gg/MkBKxnAJp" target="_blank" rel="noopener noreferrer">Discord</a><a class="navlink" href="#myList">My List ♡</a><a class="navlink" href="#episodes">Latest</a><button class="navlink authOpen" id="authOpen" type="button">Sign up / Login</button><a class="navlink" href="/credits.html">Credits</a><a class="navlink" href="/manga/">Manga</a><div class="moreWrap"><button class="navlink moreBtn" id="moreBtn" type="button" aria-label="More options" aria-expanded="false">⋮</button><div class="moreMenu" id="moreMenu" hidden><a href="/manga/">Manga</a></div></div></nav></header></div>
