@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0a0a10">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f5f0e7">
 <meta name="description" content="Discover manga worlds, explore genres and find official reading destinations with Animexd Manga.">
 <title>Animexd Manga — Stories beyond the frame</title>
 <link rel="preconnect" href="https://graphql.anilist.co"><link rel="preconnect" href="https://s4.anilist.co">
@@ -20,6 +20,36 @@ dialog{border:1px solid #5a4c6b;border-radius:20px;padding:0;background:#15141e;
 @media(max-width:720px){.shell{width:min(100% - 28px,1240px)}.nav{height:62px}.brand{font-size:19px}.navLink,.navButton{padding:8px 10px;font-size:10px}.hero{padding:37px 0 23px;grid-template-columns:1fr;gap:18px}.heroArt{height:205px}.artCover{width:115px;height:158px}.artCover:after{font-size:14px}.artOrb{width:76px;height:76px}.hero h1{letter-spacing:-2.5px}.grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:17px 11px}.toolbar{align-items:flex-start;flex-direction:column}.featured{grid-template-columns:105px 1fr;gap:13px;padding:12px}.featured img{width:105px;height:145px}.featured h2{font-size:17px}.featured p{-webkit-line-clamp:2}.detail{grid-template-columns:110px 1fr;gap:13px;padding:14px}.detail h2{font-size:19px}}
 @media(max-width:380px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.navRight{gap:5px}.brand small{letter-spacing:1.8px}.featured{grid-template-columns:90px 1fr}.featured img{width:90px;height:126px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important}}
+
+/* Editorial daylight redesign: warm paper, ink, vermilion and indigo */
+:root{color-scheme:light;--bg:#f5f0e7;--panel:#fffdf8;--panel2:#eee7dc;--line:#ded5c8;--text:#242b3b;--muted:#747887;--lilac:#5969a8;--rose:#e36e55;--gold:#bd8740;--radius:18px}
+body{background:#f5f0e7;color:#242b3b}
+body:before{background:radial-gradient(ellipse at 8% 0%,#f3d7bd88,transparent 35%),radial-gradient(ellipse at 94% 18%,#d9e1f488,transparent 33%),linear-gradient(180deg,#faf7f0,#f3eee5 58%,#f8f5ee)}
+.topbar{background:#faf7f0eF;border-bottom:1px solid #ded5c8}
+.brandMark{background:linear-gradient(145deg,#ef9b78,#d75f4d 58%,#394d7e);color:white;box-shadow:0 5px 18px #b65e4930}
+.brandName span{color:#d65f4e}.brand small{color:#68749a}
+.navLink,.navButton{border-color:#ddd3c5;background:#fffdf8;color:#35405a}
+.navLink:hover,.navButton:hover{border-color:#c77b68;background:#fff4ec}
+.hero{padding-top:58px}.eyebrow{color:#596b9d}.eyebrow:before{background:#df7056}
+.gradient{background:linear-gradient(100deg,#c65e4d 0%,#596da4 58%,#b47b45 100%);background-clip:text;color:transparent}
+.heroCopy{color:#697080}
+.heroArt{border-color:#e3d8ca;background:linear-gradient(145deg,#f0d9c5,#e8e8ef 60%,#e8c9c0);box-shadow:0 22px 60px #8e78652a}
+.heroArt:before{background:#d4775b30}.artOrbit{border-color:#fff9}.artCover{border-color:#fff;box-shadow:15px 18px 42px #61536a55;background:linear-gradient(160deg,#d47c68,#46547d 58%,#e6b59d)}.artCover:before{border-color:#ffffffaa}.artCover:after{color:#fff}.artOrb{background:radial-gradient(circle at 35% 30%,#fff1d8,#df9b7d 32%,#6677a6 72%);box-shadow:0 0 45px #bd7e7455}.artLabel{color:#5b6075}.artIndex{color:#6b5770}
+.searchPanel{border-color:#ded5c8;background:#fffdf8;box-shadow:0 12px 30px #8d7c6420}.searchIcon{color:#65739a}.searchPanel input{color:#273047}.searchPanel input::placeholder{color:#989394}.searchPanel button{background:#d96550;color:white}
+.sectionSub{color:#7c7d86}.chip{border-color:#ddd4c8;background:#fffdf8;color:#687086}.chip.active,.chip:hover{background:#e8eaf3;border-color:#7a86ae;color:#34436f}
+.sort{border-color:#ddd4c8;background:#fffdf8;color:#3c465f}
+.featured{border-color:#e2d8cc;background:linear-gradient(110deg,#fffdf8,#f0e8df);box-shadow:0 10px 28px #8d7c6414}.featured .tag{color:#bf624f}.featured p{color:#6e7280}.featured a{color:#596b9d}.featured img{background:#e8e0d5}
+.cover{background:#e8e2d9;border-color:#ded5c8;box-shadow:0 8px 18px #6c5a451c}.rank{background:#fffdf0eF;color:#46516e;border:1px solid #ffffff}.score{background:#fffdf0ed;border-color:#fff;color:#8d642e}
+.card h3{color:#2c3448}.card .sub{color:#81818a}
+.empty,.state{border-color:#d7cbbb;color:#767987;background:#fffdf8}.state strong{color:#34405b}
+.loadMore{border-color:#c9c0b5;background:#fffdf8;color:#43527c}.loadMore:hover{background:#edf0f7}
+footer{border-color:#ded5c8;color:#85838a}
+dialog{border-color:#d8cbbd;background:#fffdf8;color:#283147;box-shadow:0 25px 90px #51453640}dialog::backdrop{background:#33384a77;backdrop-filter:blur(5px)}.close{border-color:#d8cbbd;background:#f4eee5;color:#35405a}
+.detail p{color:#6e7280}.detailActions a{border-color:#d8cbbb;background:#f4eee5;color:#43527c}
+.sourceCard,.sourceCard+article,#official article{border-color:#ded5c8!important;background:#fffdf8!important;box-shadow:0 8px 22px #8d7c6414}
+#official article p{color:#747887!important}
+@media(max-width:720px){.hero{padding-top:35px}.heroArt{background:linear-gradient(145deg,#f0d9c5,#e8e8ef 60%,#e8c9c0)}}
+
 </style>
 </head>
 <body>
