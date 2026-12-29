@@ -33,17 +33,28 @@ const telegramWebhookSecret = crypto.createHash('sha256')
 if (process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_ADMIN_IDS) {
   const telegramBot = require('./bot/telegram');
   app.post(TELEGRAM_WEBHOOK_PATH, async (req, res) => {
+    const updateId = Number.isInteger(req.body?.update_id) ? req.body.update_id : null;
     const supplied = req.get('X-Telegram-Bot-Api-Secret-Token') || '';
     const expected = Buffer.from(telegramWebhookSecret);
     const actual = Buffer.from(supplied);
     if (actual.length !== expected.length || !crypto.timingSafeEqual(actual, expected)) {
+      console.warn('Telegram webhook rejected: invalid secret token.');
       return res.sendStatus(401);
     }
+    console.info('Telegram webhook update received:', {
+      updateId,
+      hasMessage: Boolean(req.body?.message),
+      hasText: Boolean(req.body?.message?.text)
+    });
     try {
       await telegramBot.handleUpdate(req.body);
+      console.info('Telegram webhook update handled:', updateId);
       res.sendStatus(200);
     } catch (error) {
-      console.error('Telegram webhook update failed:', error.message || error);
+      console.error('Telegram webhook update failed:', {
+        updateId,
+        message: error.message || String(error)
+      });
       res.sendStatus(500);
     }
   });
