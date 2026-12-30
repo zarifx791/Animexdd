@@ -3,6 +3,7 @@
 const crypto = require('crypto');
 const db = require('./supabase-db');
 const anilist = require('./providers/anilist-metadata');
+const youtubeOfficial = require('./providers/youtube-official');
 
 const token = process.env.TELEGRAM_BOT_TOKEN;
 const allowedIds = new Set(String(process.env.TELEGRAM_ADMIN_IDS || '').split(',').map(x => x.trim()).filter(Boolean));
@@ -238,7 +239,7 @@ async function listProviders(chatId) {
   const sections = [];
   sections.push('WEBSITE PROVIDERS (' + websites.length + ')');
   sections.push(websites.length ? websites.map(format).join('\n\n') : 'No website adapters configured.');
-  sections.push('YOUTUBE CHANNEL PROVIDERS (' + youtube.length + ')');
+  sections.push('YOUTUBE CHANNEL PROVIDERS (' + youtube.length + '; ' + youtubeOfficial.CHANNELS.length + ' official RSS feeds configured in code)');
   sections.push(youtube.length ? youtube.map(format).join('\n\n') : 'No YouTube channel provider configured.');
   sections.push('WEBSITE DIRECTORY (manual visit only; not episode adapters)\n' +
     'Crunchyroll — crunchyroll.com (subscription/catalogue availability varies)\n' +
@@ -248,14 +249,20 @@ async function listProviders(chatId) {
   return send(chatId, 'Configured source groups\n\n' + sections.join('\n\n'));
 }
 async function status(chatId, id) {
-  let query = db.from('uploader_jobs').select('id,anime_title,job_scope,season_number,source_mode,status,total_candidates,published_count,error_count,created_at')
+  const fields = 'id,anime_title,job_scope,season_number,source_mode,status,total_candidates,published_count,error_count,created_at,options,last_error';
+  let query = db.from('uploader_jobs').select(fields)
     .order('created_at', { ascending: false }).limit(5);
-  if (id) query = db.from('uploader_jobs').select('id,anime_title,job_scope,season_number,source_mode,status,total_candidates,published_count,error_count,created_at').eq('id', id).limit(1);
+  if (id) query = db.from('uploader_jobs').select(fields).eq('id', id).limit(1);
   const { data, error } = await query;
   if (error) throw error;
   if (!data?.length) return send(chatId, id ? 'Job not found.' : 'No uploader jobs yet.');
-  const lines = data.map(j => j.id + '\n' + j.anime_title + ' — ' + j.status +
-    '\nCandidates: ' + j.total_candidates + ' | Published: ' + j.published_count + ' | Errors: ' + j.error_count);
+  const lines = data.map(j => {
+    const notes = Array.isArray(j.options?.workerNotes) ? j.options.workerNotes.slice(0, 3) : [];
+    return j.id + '\n' + j.anime_title + ' — ' + j.status +
+      '\nCandidates: ' + (j.total_candidates ?? 0) + ' | Published: ' + (j.published_count ?? 0) + ' | Errors: ' + (j.error_count ?? 0) +
+      (j.last_error ? '\nError: ' + String(j.last_error).slice(0, 300) : '') +
+      (notes.length ? '\nDetails:\n' + notes.map(note => '• ' + String(note).slice(0, 220)).join('\n') : '');
+  });
   return send(chatId, lines.join('\n\n'));
 }
 
@@ -275,7 +282,7 @@ async function reviewQueue(chatId, jobId) {
     }
   }
   const { data: jobRows, error: jobError } = await db.from('uploader_jobs')
-    .select('id,anime_title,status,total_candidates')
+    .select('id,anime_title,status,total_candidates,options,last_error')
     .eq('id', selectedJobId).limit(1);
   if (jobError) throw jobError;
   const job = jobRows?.[0];
@@ -285,7 +292,13 @@ async function reviewQueue(chatId, jobId) {
     .eq('job_id', job.id).eq('review_status', 'pending')
     .order('episode_number', { ascending: true }).limit(8);
   if (error) throw error;
-  if (!data?.length) return send(chatId, job.anime_title + ': no pending candidates. Job status: ' + job.status);
+  if (!data?.length) {
+    const notes = Array.isArray(job.options?.workerNotes) ? job.options.workerNotes.slice(0, 5) : [];
+    return send(chatId, job.anime_title + ': no pending candidates.\nJob status: ' + job.status +
+      (job.last_error ? '\nError: ' + String(job.last_error).slice(0, 300) : '') +
+      (notes.length ? '\n\nDiscovery details:\n' + notes.map(note => '• ' + String(note).slice(0, 220)).join('\n') : '') +
+      '\n\nTry /status ' + job.id + ' for the latest job details.');
+  }
   const lines = data.map((c, i) =>
     (i + 1) + '. Episode ' + (c.episode_number ?? 'unmapped') +
     (c.episode_title ? ' — ' + c.episode_title : '') +
