@@ -512,12 +512,12 @@ app.post('/api/ai-guide', async (req, res) => {
 
     let reply = '';
     if (/hello|hi\\b|hey|assalamu|salam|হ্যালো|আসসালামু|সালাম/.test(q)) {
-      reply = bangla ? 'হ্যালো! আমি Animexd Guide 😊 Anime খোঁজা, episode দেখা, gallery ব্যবহার বা website-এর সমস্যা নিয়ে জিজ্ঞেস করতে পারো।' : 'Hello! I’m Animexd Guide. Ask me to find anime in the catalogue, explain episodes, or help you use the website.';
+      reply = bangla ? 'হ্যালো! আমি MiraAnime Guide 😊 Anime খোঁজা, episode দেখা, gallery ব্যবহার বা website-এর সমস্যা নিয়ে জিজ্ঞেস করতে পারো।' : 'Hello! I’m MiraAnime Guide. Ask me to find anime in the catalogue, explain episodes, or help you use the website.';
     } else if (/anime|অ্যানিমে|নাম|title|khuj|search|খুঁজ/.test(q) && matches.length) {
       reply = (bangla ? 'তোমার প্রশ্নের সঙ্গে মিলে এমন Anime পেয়েছি:\\n' : 'Here are catalogue matches:\\n') + showList(matches);
     } else if (/recommend|suggest|ki dekh|কী দেখ|দেখার|ভালো anime|valo anime/.test(q)) {
       const recs = animeRows.slice(0,5);
-      reply = recs.length ? (bangla ? 'Animexd catalogue থেকে কয়েকটি Anime দেখতে পারো:\\n' : 'A few titles from the Animexd catalogue:\\n') + showList(recs) : (bangla ? 'এখনো catalogue-এ Anime যোগ হয়নি। পরে আবার দেখো।' : 'The catalogue is empty right now. Check back after titles are added.');
+      reply = recs.length ? (bangla ? 'MiraAnime catalogue থেকে কয়েকটি Anime দেখতে পারো:\\n' : 'A few titles from the MiraAnime catalogue:\\n') + showList(recs) : (bangla ? 'এখনো catalogue-এ Anime যোগ হয়নি। পরে আবার দেখো।' : 'The catalogue is empty right now. Check back after titles are added.');
     } else if (/episode|পর্ব|ep\b|gallery|গ্যালারি/.test(q)) {
       reply = bangla ? 'কোনো Anime-এর episode দেখতে: Home page থেকে Anime poster-এ চাপ দাও, তার detail/gallery page খুলবে। সেখানে প্রকাশিত episode থাকলে Watch চাপ দাও।' : 'To watch an episode, tap an anime poster on the home page. Its detail/gallery page shows published episodes; tap Watch to play one.';
       if (matches.length) reply += '\\n\\n' + (bangla ? 'মিলে যাওয়া title:\\n' : 'Matching title:\\n') + showList(matches);
@@ -530,7 +530,7 @@ app.post('/api/ai-guide', async (req, res) => {
     } else if (matches.length) {
       reply = (bangla ? 'এই title-গুলো catalogue-এ মিলে গেছে:\\n' : 'These catalogue titles may match:\\n') + showList(matches);
     } else {
-      reply = bangla ? 'আমি এখন ফ্রি Animexd Guide—সীমিত প্রশ্নের উত্তর দিতে পারি। Anime-এর নাম লিখে খুঁজতে বলো, অথবা website, gallery, episode বা upload নিয়ে প্রশ্ন করো। এই title catalogue-এ না থাকলে এখনো যোগ করা হয়নি।' : 'I’m the free Animexd Guide, so I can answer a limited set of anime and website questions. Ask me to search a title or help with the gallery, episodes, or uploads. If a title is not listed, it may not have been added yet.';
+      reply = bangla ? 'আমি এখন ফ্রি MiraAnime Guide—সীমিত প্রশ্নের উত্তর দিতে পারি। Anime-এর নাম লিখে খুঁজতে বলো, অথবা website, gallery, episode বা upload নিয়ে প্রশ্ন করো। এই title catalogue-এ না থাকলে এখনো যোগ করা হয়নি।' : 'I’m the free MiraAnime Guide, so I can answer a limited set of anime and website questions. Ask me to search a title or help with the gallery, episodes, or uploads. If a title is not listed, it may not have been added yet.';
     }
     res.json({ reply, mode: 'free-guide' });
   } catch (error) {
@@ -556,7 +556,7 @@ function startUploaderChild(script, enabled) {
 // Telegram runs through the authenticated webhook route above; never start getUpdates polling here.
 startUploaderChild('bot/worker.js', process.env.RUN_UPLOADER_WORKER === 'true');
 
-const httpServer = app.listen(PORT, () => console.log('Animexd running on port ' + PORT));
+const httpServer = app.listen(PORT, () => console.log('MiraAnime running on port ' + PORT));
 function shutdown() {
   httpServer.close();
   for (const child of uploaderChildren) child.kill('SIGTERM');
