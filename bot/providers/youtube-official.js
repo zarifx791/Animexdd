@@ -5,7 +5,9 @@ const CHANNELS = [
   { name: 'Muse Hindi Dub', handle: '@Muse_HindiDub', channelId: 'UCA9nLwuoOjfMJMNt6fG5Rlw' },
   { name: 'Muse Asia', handle: '@MuseAsia', channelId: 'UCGbshtvS9t-8CW11W7TooQg' },
   { name: 'Ani-One Asia', handle: '@AniOneAsia', channelId: 'UC0wNSTMWIL3qaorLx0jie6A' },
-  { name: 'Ani-One India', handle: '@AniOneIN', channelId: 'UC67pLBZ_z4Gd46t6mW7uHjA' }
+  { name: 'Ani-One India', handle: '@AniOneIN', channelId: 'UC67pLBZ_z4Gd46t6mW7uHjA' },
+  { name: 'Muse Indonesia', handle: '@MuseIndonesia', channelId: 'UCxxnxya_32jcKj4yN1_kD7A' },
+  { name: 'Ani-One Indonesia', handle: '@AniOneID', channelId: 'UCUn0hEbVJc273anl_0ozDMQ' }
 ];
 const HOST = 'youtube.com';
 
