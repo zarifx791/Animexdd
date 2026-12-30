@@ -180,6 +180,23 @@ async function claimNextJob() {
   return claimed || null;
 }
 
+async function notifyJobOwner(job, message) {
+  const botToken = process.env.TELEGRAM_BOT_TOKEN;
+  const chatId = String(job?.requested_by || '').trim();
+  if (!botToken || !/^-?\\d+$/.test(chatId) || chatId === '0') return;
+  try {
+    const response = await fetch('https://api.telegram.org/bot' + botToken + '/sendMessage', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ chat_id: chatId, text: message, disable_web_page_preview: true })
+    });
+    const data = await response.json();
+    if (!response.ok || !data.ok) throw new Error(data.description || 'Telegram notification failed');
+  } catch (error) {
+    console.error('Job notification failed:', job.id, error.message || String(error));
+  }
+}
+
 async function tick() {
   const job = await claimNextJob();
   if (!job) return;
@@ -187,6 +204,13 @@ async function tick() {
   try {
     const result = await processJob(job);
     console.log('Awaiting approval:', job.id, result);
+    const notes = (result.notes || []).slice(0, 4).map(note => '• ' + String(note).slice(0, 220));
+    await notifyJobOwner(job,
+      'MiraAnime uploader finished discovery.\\n' + job.anime_title +
+      '\\nCandidates found: ' + result.totalCandidates +
+      '\\nStatus: awaiting review' +
+      (notes.length ? '\\n\\nDetails:\\n' + notes.join('\\n') : '') +
+      '\\n\\nUse /review ' + job.id + ' to inspect candidates. No episodes were published.');
   } catch (error) {
     const message = String(error?.message || error).slice(0, 1000);
     await db.from('uploader_jobs').update({
@@ -196,6 +220,8 @@ async function tick() {
     }).eq('id', job.id).eq('status', 'discovering');
     await audit(job.id, 'discovery_failed', message);
     console.error('Job failed:', job.id, message);
+    await notifyJobOwner(job, 'MiraAnime uploader could not finish: ' + job.anime_title +
+      '\\nReason: ' + message.slice(0, 500) + '\\nJob ID: ' + job.id);
   }
 }
 
