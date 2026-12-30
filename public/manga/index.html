@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f5f0e7">
-<meta name="description" content="Discover manga worlds, explore genres and find official reading destinations with Animexd Manga.">
-<title>Animexd Manga — Stories beyond the frame</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0a1426">
+<meta name="description" content="Discover manga worlds, explore genres and find official reading destinations with MiraAnime.">
+<title>MiraAnime Manga — Stories beyond the frame</title>
 <link rel="preconnect" href="https://graphql.anilist.co"><link rel="preconnect" href="https://s4.anilist.co">
 <style>
 :root{color-scheme:dark;--bg:#0a0a10;--panel:#12121b;--panel2:#191925;--line:#292938;--text:#f5f2fb;--muted:#a5a1b3;--lilac:#c3a4ff;--rose:#ff9cc7;--gold:#e9c78a;--radius:20px}
@@ -50,12 +50,19 @@ dialog{border-color:#d8cbbd;background:#fffdf8;color:#283147;box-shadow:0 25px 9
 #official article p{color:#747887!important}
 @media(max-width:720px){.hero{padding-top:35px}.heroArt{background:linear-gradient(145deg,#f0d9c5,#e8e8ef 60%,#e8c9c0)}}
 
+
+/* MiraAnime celestial identity — shared palette with the anime home */
+:root{--bg:#081323;--panel:#101e33;--panel2:#162640;--line:#263d5c;--text:#f2f7ff;--muted:#a8b9d2;--lilac:#9ed2ff;--rose:#b8a8ff;--gold:#d5caff}
+body:before{background:radial-gradient(ellipse at 15% -10%,#315a8a66,transparent 36%),radial-gradient(ellipse at 95% 25%,#47418a33,transparent 32%),linear-gradient(180deg,#0a172b,#081323 52%)}
+.topbar{background:#081323ed}.brandMark{background:linear-gradient(145deg,#d7efff,#80b9f1 55%,#a99af0);color:#10213a;box-shadow:none}.brandName span{color:#a9d8ff}.gradient{background:linear-gradient(100deg,#d9efff 0%,#9dcaff 48%,#c7baff 100%);background-clip:text;color:transparent}
+.heroArt{background:radial-gradient(circle at 80% 24%,#5c83c955,transparent 34%),linear-gradient(145deg,#1b3557,#111d34 65%,#29254d);box-shadow:none}.artOrbit{border-color:#b7d8ff35}.artCover{background:linear-gradient(160deg,#719acb,#243c68 58%,#a59ad6);box-shadow:none}.artOrb{background:radial-gradient(circle at 35% 30%,#e3f2ff,#8cb7eb 32%,#595b9a 72%);box-shadow:0 0 34px #8eb9e855}
+.primary{background:linear-gradient(110deg,#83c4f2,#b5a9f0);color:#0b1a30;box-shadow:none}.secondary,.navLink,.navButton,.chip,.sort{border-color:#304a6b;background:#14243b}.chip.active,.chip:hover{background:#23466b;border-color:#91c9ff;color:#fff}.searchPanel{background:#101e33;border-color:#304a6b;box-shadow:none}.searchPanel button{background:#9ccfff;color:#10213a}.cover{box-shadow:none}.featured{background:linear-gradient(110deg,#172b47,#101e33);box-shadow:none}
 </style>
 </head>
 <body>
-<header class="topbar"><nav class="nav shell"><a class="brand" href="/" aria-label="Animexd Manga home"><span class="brandMark">漫</span><span class="brandName">ANIME<span>XD</span><small>MANGA ARCHIVE</small></span></a><div class="navRight"><a class="navLink" href="/">← Anime</a><a class="navButton" href="#discover">Discover ↗</a></div></nav></header>
+<header class="topbar"><nav class="nav shell"><a class="brand" href="/" aria-label="MiraAnime home"><span class="brandMark">✦</span><span class="brandName">MIRA<span>ANIME</span><small>MANGA ARCHIVE</small></span></a><div class="navRight"><a class="navLink" href="/">← Anime</a><a class="navButton" href="#discover">Discover ↗</a></div></nav></header>
 <main class="shell">
-<section class="hero"><div><div class="eyebrow">THE OTHER SIDE OF EVERY STORY</div><h1>Stories beyond<br><span class="gradient">the frame.</span></h1><p class="heroCopy">A quieter corner of Animexd for unforgettable manga worlds. Discover new series, explore by mood, and find official places to continue reading.</p><div class="heroActions"><a class="primary" href="#discover">Explore the archive <span>↘</span></a><a class="secondary" href="#official">Official reading sources</a></div></div><div class="heroArt" aria-label="Abstract manga archive artwork"><div class="artOrbit"></div><div class="artCover"></div><div class="artOrb"></div><div class="artIndex">VOL. 001 — OPEN</div><div class="artLabel">A NEW CHAPTER BEGINS HERE</div></div></section>
+<section class="hero"><div><div class="eyebrow">THE OTHER SIDE OF EVERY STORY</div><h1>Stories beyond<br><span class="gradient">the frame.</span></h1><p class="heroCopy">A quieter corner of MiraAnime for unforgettable manga worlds. Discover new series, explore by mood, and find official places to continue reading.</p><div class="heroActions"><a class="primary" href="#discover">Explore the archive <span>↘</span></a><a class="secondary" href="#official">Official reading sources</a></div></div><div class="heroArt" aria-label="Abstract manga archive artwork"><div class="artOrbit"></div><div class="artCover"></div><div class="artOrb"></div><div class="artIndex">VOL. 001 — OPEN</div><div class="artLabel">A NEW CHAPTER BEGINS HERE</div></div></section>
 <form class="searchPanel" id="searchForm"><span class="searchIcon">⌕</span><input id="query" type="search" placeholder="Search a title, author, or a world…" autocomplete="off" aria-label="Search manga"><button type="submit">Search archive</button></form>
 <section id="discover"><div class="toolbar"><div><div class="sectionTitle">Discover manga</div><div class="sectionSub">A live catalogue of manga metadata and artwork.</div></div><select class="sort" id="sort"><option value="POPULARITY_DESC">Most popular</option><option value="SCORE_DESC">Top rated</option><option value="TRENDING_DESC">Trending</option><option value="START_DATE_DESC">Recently released</option></select></div>
 <div class="filters" id="filters"><button class="chip active" data-genre="">All worlds</button><button class="chip" data-genre="Action">Action</button><button class="chip" data-genre="Adventure">Adventure</button><button class="chip" data-genre="Comedy">Comedy</button><button class="chip" data-genre="Drama">Drama</button><button class="chip" data-genre="Fantasy">Fantasy</button><button class="chip" data-genre="Mystery">Mystery</button><button class="chip" data-genre="Romance">Romance</button><button class="chip" data-genre="Sci-Fi">Sci-Fi</button><button class="chip" data-genre="Slice of Life">Slice of Life</button></div>
@@ -65,7 +72,7 @@ dialog{border-color:#d8cbbd;background:#fffdf8;color:#283147;box-shadow:0 25px 9
 <article style="padding:18px;border:1px solid var(--line);border-radius:16px;background:#14131d"><div style="font-size:10px;color:#dcbbe9;letter-spacing:2px;font-weight:900">VIZ MEDIA</div><h3 style="margin:8px 0">VIZ</h3><p style="font-size:12px;color:var(--muted)">Official manga catalogue and reading options.</p><a class="secondary" href="https://www.viz.com/" target="_blank" rel="noopener noreferrer">Visit official site ↗</a></article>
 </div></section>
 </main>
-<footer><div class="shell footerInner"><span>© Animexd Manga Archive</span><span>Discovery metadata via AniList · Chapter access remains with official publishers and creators.</span></div></footer>
+<footer><div class="shell footerInner"><span>© MiraAnime Manga Archive</span><span>Discovery metadata via AniList · Chapter access remains with official publishers and creators.</span></div></footer>
 <dialog id="detailDialog"><button class="close" id="closeDialog" type="button" aria-label="Close">✕</button><div class="detail" id="detailContent"></div></dialog>
 <script>
 const API='https://graphql.anilist.co';

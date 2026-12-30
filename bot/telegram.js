@@ -43,14 +43,14 @@ function keyboard(lang) {
 async function sendGuide(chatId, lang) {
   const bn = lang === 'bn';
   const pages = bn ? [
-    '📖 Animexd Smart Uploader — সহজ গাইড\n\nএই Bot দিয়ে Anime খোঁজা, অনুমোদিত Provider থেকে episode source খোঁজার job তৈরি, এবং candidate review করা যায়। এটি private admin bot।',
+    '📖 MiraAnime Smart Uploader — সহজ গাইড\n\nএই Bot দিয়ে Anime খোঁজা, অনুমোদিত Provider থেকে episode source খোঁজার job তৈরি, এবং candidate review করা যায়। এটি private admin bot।',
     '➕ Anime যোগ করার নিয়ম\n১) “➕ Anime যোগ করুন” চাপো।\n২) Anime-এর নাম পাঠাও।\n৩) Automatic, Manual বা Both বেছে নাও।\n• Automatic: চালু ও অনুমোদিত Provider-এ খোঁজে।\n• Manual: অনুমোদিত Provider-এর HTTPS URL দিতে হয়।\n• Both: দুই পদ্ধতি ব্যবহার করে।',
     '🔎 Anime খুঁজুন\n“🔎 Anime খুঁজুন” চাপো, তারপর নাম পাঠাও। Bot AniList থেকে poster ও তথ্য দেখাবে। পছন্দ হলে দেখানো AniList ID দিয়ে /createanime ID পাঠিয়ে Anime page তৈরি করো। শুধু search করলেই page তৈরি হয় না।',
     '📋 Review ও Batch Publish\n/review JOB_ID — pending candidate দেখো।\n/approve CANDIDATE_ID — একটি candidate approve করে।\n/approve-batch JOB_ID — eligible batch-এর preview দেখায়।\n/approve-batch JOB_ID CONFIRM — যাচাই করা batch approve করে।\n/publish-batch JOB_ID SERIES_ID — approved episode একসঙ্গে publish করে।\nশুধু অনুমতিপ্রাপ্ত source ও সঠিক episode numbering নিশ্চিত হওয়ার পর CONFIRM দেবে।',
     '📊 Status, Provider ও Job control\n“📊 Status” বা /status দিয়ে job-এর অবস্থা দেখো।\n“📡 Providers” বা /providers দিয়ে configured provider দেখো।\n/pause JOB_ID — job থামাও।\n/resume JOB_ID — paused job চালাও।\n/cancel JOB_ID — job cancel করো।',
     '🆘 দরকারি কমান্ড\n/start — Main menu\n/guide — এই Guide\n/help — Help/menu\n/myid — Telegram ID দেখায়\nকোনো সমস্যা হলে job ID ও error message রেখে Admin-কে জানাও। শুধু permission-confirmed ও অনুমোদিত source ব্যবহার করো।'
   ] : [
-    '📖 Animexd Smart Uploader — Quick Guide\n\nUse this bot to search anime, create episode-discovery jobs with approved providers, and review candidates. This is a private admin bot.',
+    '📖 MiraAnime Smart Uploader — Quick Guide\n\nUse this bot to search anime, create episode-discovery jobs with approved providers, and review candidates. This is a private admin bot.',
     '➕ Add anime\n1) Tap “➕ Add anime”.\n2) Send the anime title.\n3) Choose Automatic, Manual, or Both.\n• Automatic: searches enabled, approved providers.\n• Manual: requires an HTTPS URL from an approved provider.\n• Both: uses both methods.',
     '🔎 Find anime\nTap “🔎 Find anime” and send a title. The bot shows AniList posters and details. To create a page, use the displayed AniList ID: /createanime ID. Searching alone does not create a page.',
     '📋 Review and batch publishing\n/review JOB_ID — view pending candidates.\n/approve CANDIDATE_ID — approve one candidate.\n/approve-batch JOB_ID — preview eligible candidates.\n/approve-batch JOB_ID CONFIRM — approve the checked batch.\n/publish-batch JOB_ID SERIES_ID — publish approved episodes in a batch.\nOnly confirm after checking source permission and episode numbering.',
@@ -62,7 +62,7 @@ async function sendGuide(chatId, lang) {
 
 async function showMenu(chatId, lang) {
   const bn = lang === 'bn';
-  return telegram('sendMessage', { chat_id: chatId, text: bn ? 'Animexd Smart Uploader-এ স্বাগতম! নিচের বাটন চাপ দিয়ে কাজ শুরু করো।' : 'Welcome to Animexd Smart Uploader! Tap a button to get started.', reply_markup: keyboard(lang) });
+  return telegram('sendMessage', { chat_id: chatId, text: bn ? 'MiraAnime Smart Uploader-এ স্বাগতম! নিচের বাটন চাপ দিয়ে কাজ শুরু করো।' : 'Welcome to MiraAnime Smart Uploader! Tap a button to get started.', reply_markup: keyboard(lang) });
 }
 async function guidedFlow(chatId, actorId, text, lang) {
   const key = String(chatId);
@@ -90,7 +90,7 @@ async function guidedFlow(chatId, actorId, text, lang) {
 }
 
 const BOT_COMMANDS = [
-  { command: 'start', description: 'Open Animexd uploader menu' },
+  { command: 'start', description: 'Open MiraAnime uploader menu' },
   { command: 'help', description: 'Show the main menu' },
   { command: 'guide', description: 'Show the step-by-step user guide' },
   { command: 'newjob', description: 'Create a full-anime discovery job' },
@@ -140,7 +140,7 @@ function metadataCaption(anime) {
 async function findAnimeMetadata(chatId, query) {
   const matches = await anilist.searchAnime(query);
   if (!matches.length) return send(chatId, 'No anime matches found on AniList. Try another title.');
-  await send(chatId, 'AniList found ' + matches.length + ' result(s). Review the poster and details below. Nothing is added to Animexd until you send /createanime ANILIST_ID.');
+  await send(chatId, 'AniList found ' + matches.length + ' result(s). Review the poster and details below. Nothing is added to MiraAnime until you send /createanime ANILIST_ID.');
   for (const anime of matches) {
     const caption = metadataCaption(anime);
     if (anime.poster) {
@@ -537,7 +537,7 @@ async function handle(message) {
   try {
     if (command === '/start' || command === '/help') {
       return await send(chatId,
-        'Animexd Smart Uploader\n\n' +
+        'MiraAnime Smart Uploader\n\n' +
         '/findanime Anime Name — search AniList and preview posters/details\n' +
         '/createanime ANILIST_ID — create anime page after preview\n' +
         '/newjob Anime Name — full anime, automatic approved providers\n' +
