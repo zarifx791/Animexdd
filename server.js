@@ -373,6 +373,52 @@ app.post('/api/admin/episodes', adminOnly, videoUpload.single('video'), async (r
     res.json(await presentEpisode(data));
   } catch (e) { next(e); }
 });
+app.post('/api/admin/episodes/bulk', adminOnly, async (req, res, next) => {
+  try {
+    const seriesId = String(req.body?.seriesId || '').trim().slice(0, 100);
+    const urls = Array.isArray(req.body?.urls) ? req.body.urls : [];
+    const startNumber = Number(req.body?.startNumber);
+    const titlePrefix = String(req.body?.titlePrefix || 'Episode').trim().slice(0, 120) || 'Episode';
+    if (!seriesId) return res.status(400).json({ error: 'Choose an anime page first.' });
+    if (!Number.isSafeInteger(startNumber) || startNumber < 1 || startNumber + urls.length - 1 > 999999) {
+      return res.status(400).json({ error: 'Episode numbering must be a valid positive range.' });
+    }
+    if (!urls.length || urls.length > 1000) {
+      return res.status(400).json({ error: 'Provide between 1 and 1000 episode URLs.' });
+    }
+    const { data: series, error: seriesError } = await supabase.from('anime_series')
+      .select('id').eq('id', seriesId).maybeSingle();
+    if (seriesError) throw seriesError;
+    if (!series) return res.status(404).json({ error: 'Anime page not found.' });
+
+    const normalizedUrls = [];
+    for (let i = 0; i < urls.length; i++) {
+      let parsed;
+      try { parsed = new URL(String(urls[i] || '').trim()); } catch {
+        return res.status(400).json({ error: 'Line ' + (i + 1) + ' is not a valid URL.' });
+      }
+      if (parsed.protocol !== 'https:' || parsed.username || parsed.password ||
+          ['localhost', '127.0.0.1', '::1'].includes(parsed.hostname.toLowerCase())) {
+        return res.status(400).json({ error: 'Line ' + (i + 1) + ' must be a public HTTPS URL.' });
+      }
+      normalizedUrls.push(parsed.href);
+    }
+    const rows = normalizedUrls.map((videoUrl, index) => ({
+      id: newId(),
+      title: titlePrefix + ' — Episode ' + (startNumber + index),
+      description: '',
+      series_id: seriesId,
+      video_url: videoUrl,
+      video_provider: 'other',
+      video_mode: 'embed',
+      published: true
+    }));
+    const { data, error } = await supabase.from('episodes').insert(rows).select('id');
+    if (error) throw error;
+    res.status(201).json({ ok: true, added: data?.length || rows.length });
+  } catch (e) { next(e); }
+});
+
 app.patch('/api/admin/episodes/:id', adminOnly, async (req, res, next) => {
   try {
     const update = {};
