@@ -323,12 +323,16 @@ app.get('/api/episodes', async (_req, res, next) => {
   catch (e) { next(e); }
 });
 app.get('/api/admin/status', (_req, res) => {
-  res.json({ passwordConfigured: Boolean(ADMIN_PASSWORD) });
+  res.json({ passwordConfigured: Boolean(ADMIN_PASSWORD), sessionSecretConfigured: Boolean(process.env.SESSION_SECRET) });
 });
 
 app.post('/api/admin/login', (req, res) => {
   if (!ADMIN_PASSWORD) return res.status(503).json({ error: 'Admin password is not configured. Set ADMIN_PASSWORD in the hosting environment.' });
-  if (req.body && String(req.body.password || '').trim() === ADMIN_PASSWORD) {
+  const suppliedPassword = Buffer.from(String(req.body?.password || '').trim());
+  const expectedPassword = Buffer.from(ADMIN_PASSWORD);
+  const passwordMatches = suppliedPassword.length === expectedPassword.length &&
+    crypto.timingSafeEqual(suppliedPassword, expectedPassword);
+  if (passwordMatches) {
     req.session.isAdmin = true;
     return req.session.save(err => {
       if (err) return res.status(500).json({ error: 'Could not save admin session. Please try again.' });
