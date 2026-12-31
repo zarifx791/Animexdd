@@ -1,6 +1,6 @@
 'use strict';
 
-const { validatePublicHttpsUrl } = require('./url-safety');
+const { parsePublicHttpsUrl, validatePublicHttpsUrl } = require('./url-safety');
 
 const DEFAULT_CHECK_AGE_MS = 24 * 60 * 60 * 1000;
 const DEFAULT_TIMEOUT_MS = 8000;
@@ -92,24 +92,34 @@ async function checkEpisode(episode, provider, options = {}) {
     };
   }
 
-  let safeUrl;
+  let parsedUrl;
   try {
-    safeUrl = await validatePublicHttpsUrl(raw, options.resolver);
+    parsedUrl = parsePublicHttpsUrl(raw);
   } catch (error) {
     return {
       episodeId: episode.id, title: episode.title, sourceUrl: raw,
-      sourceHost: (() => { try { return new URL(raw).hostname; } catch { return ''; } })(),
-      status: 'unknown_response', httpStatus: null,
+      sourceHost: '', status: 'unknown_response', httpStatus: null,
       note: 'URL safety check blocked this destination: ' + String(error.message || error).slice(0, 180)
     };
   }
 
   if (!provider || !provider.enabled || !provider.permission_confirmed ||
-      !hostMatches(safeUrl.hostname, provider.allowed_hosts)) {
+      !hostMatches(parsedUrl.hostname, provider.allowed_hosts)) {
     return {
       episodeId: episode.id, title: episode.title, sourceUrl: raw,
-      sourceHost: safeUrl.hostname, status: 'unknown_response', httpStatus: null,
+      sourceHost: parsedUrl.hostname, status: 'unknown_response', httpStatus: null,
       note: 'No enabled, permission-confirmed provider allowlist matches this host. No request was sent.'
+    };
+  }
+
+  let safeUrl;
+  try {
+    safeUrl = await validatePublicHttpsUrl(parsedUrl.href, options.resolver);
+  } catch (error) {
+    return {
+      episodeId: episode.id, title: episode.title, sourceUrl: raw,
+      sourceHost: parsedUrl.hostname, status: 'unknown_response', httpStatus: null,
+      note: 'DNS/public-network safety check blocked this destination: ' + String(error.message || error).slice(0, 180)
     };
   }
 
