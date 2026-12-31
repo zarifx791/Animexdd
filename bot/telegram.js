@@ -203,8 +203,18 @@ async function handleCallback(query) {
   if (!allowedIds.has(String(actorId))) {
     return send(chatId, 'This bot is private. Your Telegram account is not authorized.');
   }
-  const match = String(query.data || '').match(/^(mk|go):(\\d{1,10})$/);
+  const match = String(query.data || '').match(/^(mk|go):(\d{1,10})$/);
   if (!match) return send(chatId, 'এই button-টি আর valid নেই। আবার Anime search করো।');
+  if (query.message?.message_id) {
+    try {
+      await telegram('editMessageReplyMarkup', {
+        chat_id: chatId, message_id: query.message.message_id,
+        reply_markup: { inline_keyboard: [] }
+      });
+    } catch (error) {
+      console.warn('Could not disable used AniList buttons:', error.message || error);
+    }
+  }
   try {
     return await createAnimeFromMetadata(chatId, actorId, match[2], match[1] === 'go');
   } catch (error) {
