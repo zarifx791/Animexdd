@@ -15,6 +15,20 @@ function hostMatches(hostname, allowedHosts) {
   });
 }
 
+function resolveProviderForEpisode(episode, providers) {
+  const raw = String(episode?.video_url || '').trim();
+  if (!raw.startsWith('https://')) return null;
+  let hostname;
+  try { hostname = new URL(raw).hostname; } catch { return null; }
+  const preferred = (providers || []).find(provider => provider.id === episode.video_provider);
+  const ordered = preferred
+    ? [preferred, ...(providers || []).filter(provider => provider.id !== preferred.id)]
+    : (providers || []);
+  return ordered.find(provider =>
+    provider.enabled && provider.permission_confirmed && hostMatches(hostname, provider.allowed_hosts)
+  ) || null;
+}
+
 function classifyHttpStatus(status) {
   if (status >= 200 && status < 300) {
     return { status: 'reachable', note: 'HTTP response received. Actual player playback and iframe rendering are not confirmed.' };
@@ -149,13 +163,12 @@ async function checkBatch(db, {
   ]);
   if (providerError) throw providerError;
   if (episodeError) throw episodeError;
-  const providerMap = new Map((providers || []).map(row => [row.id, row]));
+  const providerByEpisode = new Map();
   const externalEpisodes = (episodes || []).filter(row => {
-    if (!row.video_url || !String(row.video_url).startsWith('https://')) return false;
-    const provider = providerMap.get(row.video_provider);
-    if (!provider) return false;
-    try { return hostMatches(new URL(row.video_url).hostname, provider.allowed_hosts); }
-    catch { return false; }
+    const matched = resolveProviderForEpisode(row, providers || []);
+    if (!matched) return false;
+    providerByEpisode.set(row.id, matched);
+    return true;
   });
   if (!externalEpisodes.length) {
     return { checked: 0, summary: {}, items: [], skipped: (episodes || []).length };
@@ -181,7 +194,7 @@ async function checkBatch(db, {
   async function worker() {
     while (cursor < due.length) {
       const episode = due[cursor++];
-      const provider = providerMap.get(episode.video_provider);
+      const provider = providerByEpisode.get(episode.id);
       const result = await checkEpisode(episode, provider, { fetchImpl, resolver });
       const previous = previousById.get(episode.id);
       const failures = result.status === 'unavailable'
@@ -232,6 +245,7 @@ module.exports = {
   DEFAULT_CHECK_AGE_MS,
   classifyHttpStatus,
   hostMatches,
+  resolveProviderForEpisode,
   probeUrl,
   checkEpisode,
   checkBatch

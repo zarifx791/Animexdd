@@ -2,13 +2,25 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { classifyHttpStatus, hostMatches, probeUrl, checkEpisode } = require('../bot/link-checker');
+const { classifyHttpStatus, hostMatches, resolveProviderForEpisode, probeUrl, checkEpisode } = require('../bot/link-checker');
 
 test('provider host matching accepts the exact host and subdomains only', () => {
   assert.equal(hostMatches('aniembed.se', ['aniembed.se']), true);
   assert.equal(hostMatches('www.aniembed.se', ['aniembed.se']), true);
   assert.equal(hostMatches('sub.aniembed.se', ['aniembed.se']), true);
   assert.equal(hostMatches('aniembed.se.example.net', ['aniembed.se']), false);
+});
+
+test('episode host maps to an approved provider even when its legacy provider field says other', () => {
+  const provider = {
+    id: 'aniembed', enabled: true, permission_confirmed: true,
+    allowed_hosts: ['aniembed.se']
+  };
+  const matched = resolveProviderForEpisode({
+    video_provider: 'other',
+    video_url: 'https://aniembed.se/e/123/1'
+  }, [provider]);
+  assert.equal(matched?.id, 'aniembed');
 });
 
 test('HTTP classification keeps access challenges separate from broken links', () => {
