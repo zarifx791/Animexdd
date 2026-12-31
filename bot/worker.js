@@ -241,7 +241,7 @@ async function runScheduledLinkChecks() {
     const details = result.items.filter(item => item.status !== 'reachable').slice(0, 4)
       .map(item => '• ' + item.title + ' — ' + item.status + (item.httpStatus ? ' (HTTP ' + item.httpStatus + ')' : '') + '\n' + item.sourceUrl)
       .join('\n');
-    await notifyLinkCheckAdmins('MiraAnime link-check report\\nChecked: ' + result.checked +
+    await notifyLinkCheckAdmins('MiraAnime link-check report\nChecked: ' + result.checked +
       '\nUnavailable: ' + (counts.unavailable || 0) +
       '\nVerification required: ' + (counts.verification_required || 0) +
       '\nRate limited: ' + (counts.rate_limited || 0) +
