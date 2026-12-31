@@ -12,6 +12,8 @@ Set secrets only in Render's private environment. Never commit values or send to
 - `TELEGRAM_ADMIN_IDS` — comma-separated numeric Telegram user IDs allowed to control the bot.
 - `RUN_UPLOADER_BOT=true` — starts Telegram polling as a child process of the web service.
 - `RUN_UPLOADER_WORKER=true` — starts the discovery worker as a child process of the web service.
+- `UPLOADER_LINK_CHECK_INTERVAL_MS` — scheduled link-check interval; defaults to 3,600,000 ms (one hour), with a one-hour minimum.
+- `UPLOADER_LINK_CHECK_BATCH_SIZE` — maximum links checked per scheduled run; defaults to 40 and is capped at 100.
 
 ## One-time Supabase setup
 
@@ -28,6 +30,8 @@ The migration adds uploader tables only; it does not alter existing anime catalo
 - `bot/url-safety.js` rejects non-HTTPS, local, private, and reserved destinations.
 - Manual URLs are stored as review candidates only; they are not fetched by the worker.
 - AniEmbed is enabled by the migration for candidate generation. AniList metadata resolves titles and episode counts; generated embed URLs are not checked for playback availability.
+- The link checker only probes HTTPS URLs belonging to enabled, permission-confirmed providers. It uses HEAD and a one-byte range fallback, never downloads/re-hosts video, and never solves CAPTCHA, Cloudflare, login, paywall, DRM, or other access challenges.
+- Link-check results mean HTTP reachability only, not confirmed playback or distribution rights. HTTP 401/403 is labelled `verification_required`; 429 is `rate_limited`; redirects and temporary failures are not treated as permanent broken links. No episode is auto-deleted or unpublished.
 - AnimeHD remains registered but disabled because no documented public integration contract was found during implementation. Add its adapter only when supported provider integration details are available.
 
 ## Current worker behavior and limitations
@@ -46,7 +50,8 @@ The migration adds uploader tables only; it does not alter existing anime catalo
 - `/newseason 2 Anime Name` — season job; season mapping is pending.
 - `/manual Anime Name | https://approved-host/path` — manual URL candidate.
 - `/both Anime Name | https://approved-host/path` — automatic discovery plus manual candidate.
-- `/providers`, `/status`, `/review JOB_ID`, `/approve CANDIDATE_ID`, `/reject CANDIDATE_ID`, `/pause`, `/resume`, `/cancel`, `/myid`.
+- `/providers`, `/status`, `/review JOB_ID`, `/approve CANDIDATE_ID`, `/reject CANDIDATE_ID`, `/checklinks`, `/pause`, `/resume`, `/cancel`, `/myid`.
+- `/checklinks` checks up to 30 published links per run. The worker also checks a bounded batch on its schedule and sends Telegram alerts when it finds unavailable, rate-limited, redirected, temporary-error, or verification-required links.
 
 ## Private web approval dashboard
 
