@@ -318,22 +318,22 @@ async function checkLinksNow(chatId, actorId) {
   const count = key => Number(c[key] || 0);
   const details = report.items.filter(item => item.status !== 'reachable').slice(0, 3)
     .map(item => '• ' + item.title + ' — ' + item.status +
-      (item.httpStatus ? ' (HTTP ' + item.httpStatus + ')' : '') + '\\n' + String(item.sourceUrl || '').slice(0, 240))
-    .join('\\n');
+      (item.httpStatus ? ' (HTTP ' + item.httpStatus + ')' : '') + '\n' + String(item.sourceUrl || '').slice(0, 240))
+    .join('\n');
   await audit(null, actorId, 'episode_link_check',
     'Manual link check completed for ' + report.checked + ' published episode(s).');
   return send(chatId,
-    'MiraAnime Link Check Report\\n' +
+    'MiraAnime Link Check Report\n' +
     'Checked: ' + report.checked + ' | Available eligible links: ' + report.availableForChecking +
-    '\\nReachable: ' + count('reachable') +
-    '\\nUnavailable: ' + count('unavailable') +
-    '\\nVerification required: ' + count('verification_required') +
-    '\\nRate limited: ' + count('rate_limited') +
-    '\\nRedirect: ' + count('redirect') +
-    '\\nTemporary error: ' + count('temporary_error') +
-    '\\nOther/uncertain: ' + count('unknown_response') +
-    (details ? '\\n\\nNeeds attention:\\n' + details : '') +
-    '\\n\\nNote: HTTP reachable মানেই actual playback confirmed নয়। Verification challenge এলে browser-এ manually check করো। কোনো episode auto-delete/unpublish করা হয়নি।');
+    '\nReachable: ' + count('reachable') +
+    '\nUnavailable: ' + count('unavailable') +
+    '\nVerification required: ' + count('verification_required') +
+    '\nRate limited: ' + count('rate_limited') +
+    '\nRedirect: ' + count('redirect') +
+    '\nTemporary error: ' + count('temporary_error') +
+    '\nOther/uncertain: ' + count('unknown_response') +
+    (details ? '\n\nNeeds attention:\n' + details : '') +
+    '\n\nNote: HTTP reachable মানেই actual playback confirmed নয়। Verification challenge এলে browser-এ manually check করো। কোনো episode auto-delete/unpublish করা হয়নি।');
 }
 
 async function status(chatId, id) {
