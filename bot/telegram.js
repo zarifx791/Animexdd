@@ -29,6 +29,7 @@ async function send(chatId, message) {
 
 const userLanguages = new Map();
 const userFlows = new Map();
+const linkCheckLastRun = new Map();
 
 function langFor(chatId) { return userLanguages.get(String(chatId)) || 'bn'; }
 function keyboard(lang) {
@@ -303,6 +304,11 @@ async function listProviders(chatId) {
   return send(chatId, 'Configured source groups\n\n' + sections.join('\n\n'));
 }
 async function checkLinksNow(chatId, actorId) {
+  const key = String(chatId);
+  const now = Date.now();
+  const lastRun = linkCheckLastRun.get(key) || 0;
+  if (now - lastRun < 30_000) return send(chatId, 'Link Check বারবার চালানোর আগে ৩০ সেকেন্ড বিরতি দাও।');
+  linkCheckLastRun.set(key, now);
   await send(chatId, 'Published episode link check শুরু করছি। একবারে সর্বোচ্চ ৩০টি enabled ও permission-confirmed provider link পরীক্ষা হবে।');
   const report = await linkChecker.checkBatch(db, { limit: 30, force: true });
   if (!report.checked) {
@@ -310,9 +316,9 @@ async function checkLinksNow(chatId, actorId) {
   }
   const c = report.summary || {};
   const count = key => Number(c[key] || 0);
-  const details = report.items.filter(item => item.status !== 'reachable').slice(0, 5)
+  const details = report.items.filter(item => item.status !== 'reachable').slice(0, 3)
     .map(item => '• ' + item.title + ' — ' + item.status +
-      (item.httpStatus ? ' (HTTP ' + item.httpStatus + ')' : '') + '\\n' + item.sourceUrl)
+      (item.httpStatus ? ' (HTTP ' + item.httpStatus + ')' : '') + '\\n' + String(item.sourceUrl || '').slice(0, 240))
     .join('\\n');
   await audit(null, actorId, 'episode_link_check',
     'Manual link check completed for ' + report.checked + ' published episode(s).');
