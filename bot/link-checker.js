@@ -150,12 +150,21 @@ async function checkBatch(db, {
   if (providerError) throw providerError;
   if (episodeError) throw episodeError;
   const providerMap = new Map((providers || []).map(row => [row.id, row]));
+  const providerByEpisode = new Map();
   const externalEpisodes = (episodes || []).filter(row => {
     if (!row.video_url || !String(row.video_url).startsWith('https://')) return false;
-    const provider = providerMap.get(row.video_provider);
-    if (!provider) return false;
-    try { return hostMatches(new URL(row.video_url).hostname, provider.allowed_hosts); }
-    catch { return false; }
+    let hostname;
+    try { hostname = new URL(row.video_url).hostname; } catch { return false; }
+    const preferred = providerMap.get(row.video_provider);
+    const orderedProviders = preferred
+      ? [preferred, ...(providers || []).filter(provider => provider.id !== preferred.id)]
+      : (providers || []);
+    const matched = orderedProviders.find(provider =>
+      provider.enabled && provider.permission_confirmed && hostMatches(hostname, provider.allowed_hosts)
+    );
+    if (!matched) return false;
+    providerByEpisode.set(row.id, matched);
+    return true;
   });
   if (!externalEpisodes.length) {
     return { checked: 0, summary: {}, items: [], skipped: (episodes || []).length };
@@ -181,7 +190,7 @@ async function checkBatch(db, {
   async function worker() {
     while (cursor < due.length) {
       const episode = due[cursor++];
-      const provider = providerMap.get(episode.video_provider);
+      const provider = providerByEpisode.get(episode.id);
       const result = await checkEpisode(episode, provider, { fetchImpl, resolver });
       const previous = previousById.get(episode.id);
       const failures = result.status === 'unavailable'
