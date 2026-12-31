@@ -245,7 +245,7 @@ app.post('/api/admin/manga/:id/chapters/bulk', adminOnly, async (req, res, next)
     const rows = [];
     for (let i = 0; i < urls.length; i++) {
       const raw = String(urls[i] || '').trim();
-      const iframe = raw.match(/<iframe\\b[^>]*\\bsrc\\s*=\\s*["']([^"']+)["']/i);
+      const iframe = raw.match(/<iframe\b[^>]*\bsrc\s*=\s*["']([^"']+)["']/i);
       const candidate = (iframe ? iframe[1].replace(/&amp;/g, '&') : raw).trim();
       let parsed;
       try { parsed = new URL(candidate); } catch {
