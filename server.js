@@ -166,6 +166,119 @@ app.get('/api/anime/:id', async (req, res, next) => {
 });
 
 
+async function presentManga(row, includeChapters = false) {
+  const result = {
+    id: row.id, title: row.title, poster: await publicUrl(row.poster),
+    overview: row.overview || '', author: row.author || '', genre: row.genre || '',
+    published: row.published !== false, createdAt: row.created_at
+  };
+  if (includeChapters) {
+    const { data, error } = await supabase.from('manga_chapters').select('*')
+      .eq('manga_id', row.id).eq('published', true).order('chapter_number', { ascending: true });
+    if (error) throw error;
+    result.chapters = (data || []).map(ch => ({
+      id: ch.id, number: Number(ch.chapter_number), title: ch.title,
+      readerUrl: ch.reader_url, readerMode: ch.reader_mode, createdAt: ch.created_at
+    }));
+  }
+  return result;
+}
+
+app.get('/api/manga', async (_req, res, next) => {
+  try {
+    const { data, error } = await supabase.from('manga_series').select('*')
+      .eq('published', true).order('created_at', { ascending: false });
+    if (error) throw error;
+    res.json(await Promise.all((data || []).map(row => presentManga(row))));
+  } catch (e) { next(e); }
+});
+app.get('/api/manga/:id', async (req, res, next) => {
+  try {
+    const { data, error } = await supabase.from('manga_series').select('*')
+      .eq('id', req.params.id).eq('published', true).maybeSingle();
+    if (error) throw error;
+    if (!data) return res.status(404).json({ error: 'Manga not found.' });
+    res.json(await presentManga(data, true));
+  } catch (e) { next(e); }
+});
+app.get('/api/admin/manga', adminOnly, async (_req, res, next) => {
+  try {
+    const { data, error } = await supabase.from('manga_series').select('*').order('created_at', { ascending: false });
+    if (error) throw error;
+    res.json(await Promise.all((data || []).map(row => presentManga(row))));
+  } catch (e) { next(e); }
+});
+app.post('/api/admin/manga', adminOnly, imageUpload.single('posterFile'), async (req, res, next) => {
+  try {
+    const title = String(req.body.title || '').trim();
+    if (!title) return res.status(400).json({ error: 'Manga title is required.' });
+    const id = newId();
+    let poster = String(req.body.poster || '').trim().slice(0, 1000);
+    if (req.file) poster = await uploadObject(req.file, 'manga/' + id + '/poster');
+    const row = {
+      id, title: title.slice(0, 160), poster,
+      overview: String(req.body.overview || '').trim().slice(0, 3000),
+      author: String(req.body.author || '').trim().slice(0, 160),
+      genre: String(req.body.genre || '').trim().slice(0, 300),
+      published: req.body.published !== 'false'
+    };
+    const { data, error } = await supabase.from('manga_series').insert(row).select().single();
+    if (error) throw error;
+    res.status(201).json(await presentManga(data));
+  } catch (e) { next(e); }
+});
+app.post('/api/admin/manga/:id/chapters/bulk', adminOnly, async (req, res, next) => {
+  try {
+    const mangaId = String(req.params.id || '').trim().slice(0, 100);
+    const urls = Array.isArray(req.body?.urls) ? req.body.urls : [];
+    const startNumber = Number(req.body?.startNumber);
+    const step = Number(req.body?.step || 1);
+    const prefix = String(req.body?.titlePrefix || 'Chapter').trim().slice(0, 100) || 'Chapter';
+    if (!urls.length || urls.length > 1000) return res.status(400).json({ error: 'Provide between 1 and 1000 chapter links.' });
+    if (!Number.isFinite(startNumber) || startNumber < 0 || !Number.isFinite(step) || step <= 0 || step > 100) {
+      return res.status(400).json({ error: 'Chapter numbering must be a valid positive sequence.' });
+    }
+    const { data: manga, error: mangaError } = await supabase.from('manga_series')
+      .select('id').eq('id', mangaId).maybeSingle();
+    if (mangaError) throw mangaError;
+    if (!manga) return res.status(404).json({ error: 'Manga not found.' });
+    const rows = [];
+    for (let i = 0; i < urls.length; i++) {
+      const raw = String(urls[i] || '').trim();
+      const iframe = raw.match(/<iframe\\b[^>]*\\bsrc\\s*=\\s*["']([^"']+)["']/i);
+      const candidate = (iframe ? iframe[1].replace(/&amp;/g, '&') : raw).trim();
+      let parsed;
+      try { parsed = new URL(candidate); } catch {
+        return res.status(400).json({ error: 'Line ' + (i + 1) + ' is not a valid reader URL or iframe embed.' });
+      }
+      if (parsed.protocol !== 'https:' || parsed.username || parsed.password ||
+          ['localhost', '127.0.0.1', '::1'].includes(parsed.hostname.toLowerCase())) {
+        return res.status(400).json({ error: 'Line ' + (i + 1) + ' must be a public HTTPS reader/embed URL.' });
+      }
+      const number = Number((startNumber + i * step).toFixed(2));
+      rows.push({
+        id: newId(), manga_id: mangaId, chapter_number: number,
+        title: prefix + ' ' + number, reader_url: parsed.href,
+        reader_mode: 'embed', published: true
+      });
+    }
+    const { data, error } = await supabase.from('manga_chapters').upsert(rows, {
+      onConflict: 'manga_id,chapter_number'
+    }).select('id');
+    if (error) throw error;
+    res.status(201).json({ ok: true, added: data?.length || rows.length });
+  } catch (e) { next(e); }
+});
+app.delete('/api/admin/manga/:id', adminOnly, async (req, res, next) => {
+  try {
+    const { data, error } = await supabase.from('manga_series').delete()
+      .eq('id', req.params.id).select('id');
+    if (error) throw error;
+    if (!data?.length) return res.status(404).json({ error: 'Manga not found.' });
+    res.json({ ok: true });
+  } catch (e) { next(e); }
+});
+
 async function presentMovie(row) {
   return {
     id: row.id, title: row.title, poster: await publicUrl(row.poster),
