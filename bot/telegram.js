@@ -136,7 +136,7 @@ function metadataCaption(anime) {
     anime.overview ? 'Story: ' + anime.overview.slice(0, 320) : '',
     '',
     'AniList ID: ' + anime.anilistId,
-    'To create this anime page: /createanime ' + anime.anilistId
+    'Choose one of the buttons below to create this Anime page.
   ].filter(Boolean);
   return lines.join('\n').slice(0, 1000);
 }
@@ -149,7 +149,7 @@ async function findAnimeMetadata(chatId, query) {
     const caption = metadataCaption(anime);
     const replyMarkup = anime.poster ? {
       inline_keyboard: [[
-        { text: '➕ Create Manga/Anime page', callback_data: 'mk:' + anime.anilistId },
+        { text: '➕ Create Anime page', callback_data: 'mk:' + anime.anilistId },
         { text: '⚡ Create + find episodes', callback_data: 'go:' + anime.anilistId }
       ]]
     } : null;
