@@ -136,7 +136,7 @@ function metadataCaption(anime) {
     anime.overview ? 'Story: ' + anime.overview.slice(0, 320) : '',
     '',
     'AniList ID: ' + anime.anilistId,
-    'Choose one of the buttons below to create this Anime page.
+    'Choose one of the buttons below to create this Anime page.'
   ].filter(Boolean);
   return lines.join('\n').slice(0, 1000);
 }
