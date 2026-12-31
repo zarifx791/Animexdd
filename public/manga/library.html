@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#081323"><title>MiraAnime — Manga Library</title>
+<style>
+:root{color-scheme:dark;--bg:#081323;--panel:#101e33;--line:#263d5c;--text:#f2f7ff;--muted:#a8b9d2;--blue:#9ed2ff;--lav:#b8a8ff}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 15% -10%,#315a8a66,transparent 36%),#081323;color:var(--text);font:15px/1.55 system-ui,Arial,sans-serif}
+a{color:var(--blue);text-decoration:none}.shell{width:min(1100px,calc(100% - 28px));margin:auto}
+header{position:sticky;top:0;z-index:4;background:#081323ed;border-bottom:1px solid var(--line);backdrop-filter:blur(14px)}
+nav{height:64px;display:flex;align-items:center;justify-content:space-between;gap:12px}.brand{font-weight:950;font-size:20px;color:white}.brand span{color:var(--blue)}
+button{font:inherit;cursor:pointer}.back,.chapter{border:1px solid #304a6b;background:#14243b;color:#edf5ff;border-radius:11px;padding:9px 13px;font-weight:750}
+h1{font-size:clamp(27px,5vw,42px);margin:28px 0 5px;letter-spacing:-1px}.sub{color:var(--muted);margin:0 0 22px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:15px}
+.card{border:1px solid var(--line);background:var(--panel);border-radius:14px;padding:10px;cursor:pointer;text-align:left;color:var(--text)}
+.card img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:9px;background:#1c2d45}.card strong{display:block;margin:8px 1px 2px}.card small{color:var(--muted)}
+.panel{border:1px solid var(--line);background:var(--panel);border-radius:16px;padding:16px;margin:20px 0}
+.chapterList{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.reader{width:100%;height:min(76vh,850px);min-height:420px;border:0;background:#050912;border-radius:12px}
+.empty{padding:25px;text-align:center;border:1px dashed var(--line);border-radius:14px;color:var(--muted)}
+@media(max-width:520px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.reader{min-height:360px}}
+</style></head><body>
+<header><nav class="shell"><a class="brand" href="/manga/">Mira<span>Anime</span> / Manga</a><a class="back" href="/">← Home</a></nav></header>
+<main class="shell"><h1 id="heading">Manga Library</h1><p class="sub" id="sub">Manga and chapters added by the MiraAnime team.</p><section id="catalogue" class="grid"><div class="empty">Loading Manga…</div></section>
+<section id="detail" class="panel" hidden><button class="back" id="back">← All Manga</button><h2 id="mangaTitle"></h2><p id="overview" class="sub"></p><div id="chapters" class="chapterList"></div></section>
+<section id="readerPanel" class="panel" hidden><div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><h2 id="readerTitle" style="margin:0">Reader</h2><button class="back" id="closeReader">Close reader</button></div><p class="sub">If the reader does not appear, open the chapter on its source site.</p><iframe id="reader" class="reader" title="Manga chapter reader" referrerpolicy="strict-origin-when-cross-origin" allow="fullscreen; clipboard-read; clipboard-write" allowfullscreen></iframe></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);let mangaItems=[];
+async function api(url){const r=await fetch(url);const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'Could not load Manga.');return d}
+function esc(v){return String(v||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function showCatalogue(){ $('detail').hidden=true;$('readerPanel').hidden=true;$('catalogue').hidden=false;$('heading').textContent='Manga Library';$('sub').textContent='Manga and chapters added by the MiraAnime team.';history.replaceState({},'', '/manga/library.html');}
+function showManga(item){$('catalogue').hidden=true;$('detail').hidden=false;$('readerPanel').hidden=true;$('heading').textContent=item.title;$('sub').textContent='Select a chapter to read.';$('mangaTitle').textContent=item.title;$('overview').textContent=item.overview||'';$('chapters').innerHTML=item.chapters?.length?item.chapters.map(ch=>'<button class="chapter" data-id="'+esc(ch.id)+'">Chapter '+esc(ch.number)+' — '+esc(ch.title)+'</button>').join(''):'<div class="empty">No published chapters yet.</div>';$('chapters').querySelectorAll('button').forEach((b,i)=>b.onclick=()=>openChapter(item.chapters[i]));history.replaceState({},'', '/manga/library.html?id='+encodeURIComponent(item.id));}
+function openChapter(ch){$('readerPanel').hidden=false;$('readerTitle').textContent='Chapter '+ch.number+' — '+ch.title;$('reader').src=ch.readerUrl;$('readerPanel').scrollIntoView({behavior:'smooth',block:'start'});}
+async function load(){try{mangaItems=await api('/api/manga');const id=new URLSearchParams(location.search).get('id');$('catalogue').innerHTML=mangaItems.length?mangaItems.map(x=>'<button class="card" data-id="'+esc(x.id)+'"><img src="'+esc(x.poster||'')+'" alt=""><strong>'+esc(x.title)+'</strong><small>'+esc(x.genre||'Manga')+'</small></button>').join(''):'<div class="empty">No Manga published yet.</div>';$('catalogue').querySelectorAll('.card').forEach((b,i)=>b.onclick=()=>loadDetail(mangaItems[i].id));if(id)await loadDetail(id)}catch(e){$('catalogue').innerHTML='<div class="empty">'+esc(e.message)+'</div>'}}
+async function loadDetail(id){try{const item=await api('/api/manga/'+encodeURIComponent(id));showManga(item)}catch(e){$('sub').textContent=e.message}}
+$('back').onclick=showCatalogue;$('closeReader').onclick=()=>{$('reader').src='about:blank';$('readerPanel').hidden=true};load();
+</script></body></html>
