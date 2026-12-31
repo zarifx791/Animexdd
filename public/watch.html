@@ -79,7 +79,7 @@ let playbackGeneration=0,activeHls=null,activeDash=null;
 const playerLibraryPromises=new Map();
 function setPlayerStatus(message,sourceUrl=''){
  const status=document.getElementById('playerStatus');if(!status)return;
- status.replaceChildren();status.hidden=!message;
+ while(status.firstChild)status.removeChild(status.firstChild);status.hidden=!message;
  if(message)status.appendChild(document.createTextNode(message));
  if(message&&sourceUrl){try{const u=new URL(sourceUrl);if(u.protocol==='https:'){const a=document.createElement('a');a.href=u.href;a.target='_blank';a.rel='noopener noreferrer';a.textContent='Open source';status.appendChild(a);}}catch(_){}}
 }
@@ -106,7 +106,7 @@ function showPlayerFailure(message,url){
 }
 async function mountUniversalPlayer(episode){
  const generation=++playbackGeneration;cleanupActivePlayer();
- const screen=document.getElementById('screen');screen.replaceChildren();
+ const screen=document.getElementById('screen');while(screen.firstChild)screen.removeChild(screen.firstChild);
  setPlayerStatus('Preparing video…');
  const url=String(episode.videoUrl||'').trim();
  let parsed;try{parsed=new URL(url);}catch(_){showPlayerFailure('This episode has no valid video URL.','');return;}
@@ -129,15 +129,15 @@ async function mountUniversalPlayer(episode){
     const Hls=await loadPlayerLibrary('https://cdn.jsdelivr.net/npm/hls.js@1.7.5/dist/hls.min.js','Hls');
     if(generation!==playbackGeneration)return;
     if(!Hls.isSupported())throw new Error('This browser does not support HLS playback.');
-    activeHls=new Hls({enableWorker:true,capLevelToPlayerSize:true,maxBufferLength:15,maxMaxBufferLength:30,backBufferLength:8,maxBufferSize:24*1024*1024});
+    const hls=new Hls({enableWorker:true,capLevelToPlayerSize:true,maxBufferLength:15,maxMaxBufferLength:30,backBufferLength:8,maxBufferSize:24*1024*1024});activeHls=hls;
     let networkRecoveryUsed=false,mediaRecoveryUsed=false;
-    activeHls.on(Hls.Events.ERROR,(_event,data)=>{
+    hls.on(Hls.Events.ERROR,(_event,data)=>{
      if(generation!==playbackGeneration||!data.fatal)return;
-     if(data.type===Hls.ErrorTypes.NETWORK_ERROR&&!networkRecoveryUsed){networkRecoveryUsed=true;activeHls.startLoad();return;}
-     if(data.type===Hls.ErrorTypes.MEDIA_ERROR&&!mediaRecoveryUsed){mediaRecoveryUsed=true;activeHls.recoverMediaError();return;}
+     if(data.type===Hls.ErrorTypes.NETWORK_ERROR&&!networkRecoveryUsed){networkRecoveryUsed=true;hls.startLoad();return;}
+     if(data.type===Hls.ErrorTypes.MEDIA_ERROR&&!mediaRecoveryUsed){mediaRecoveryUsed=true;hls.recoverMediaError();return;}
      showPlayerFailure('HLS playback failed ('+(data.details||data.type)+').',url);
     });
-    activeHls.attachMedia(video);activeHls.on(Hls.Events.MEDIA_ATTACHED,()=>{if(generation===playbackGeneration)activeHls.loadSource(parsed.href);});
+    hls.on(Hls.Events.MEDIA_ATTACHED,()=>{if(generation===playbackGeneration)hls.loadSource(parsed.href);});hls.attachMedia(video);
    }
   }else if(kind==='dash'){
    setPlayerStatus('Loading MPEG-DASH stream…');
