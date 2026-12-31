@@ -40,3 +40,12 @@ The current episode record fields used by the server are:
 5. Add tests and a preview-only dry run before enabling publishing.
 
 No provider-specific scraper is enabled by default. Add a provider only after its authorized integration method and hostnames are confirmed.
+
+## Link health checks
+
+- Telegram `/checklinks` or the `🔍 Link Check` button checks up to 30 published episode links per manual run.
+- The worker also checks a bounded batch on its schedule. Defaults: 40 links per hour.
+- Only enabled, permission-confirmed provider hosts are probed. URLs are checked with DNS/public-address safety, HEAD, and a one-byte ranged GET fallback where HEAD is unsupported.
+- Results distinguish reachable, unavailable, verification-required, rate-limited, redirect, temporary-error, and uncertain responses. "Reachable" is only an HTTP response, not proof of playback.
+- The checker never solves CAPTCHA, Cloudflare, login, paywall, DRM, or other access challenges; those require a human using the normal browser.
+- It never downloads/re-hosts video and never automatically deletes or unpublishes an episode because of a failed check.

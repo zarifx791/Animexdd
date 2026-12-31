@@ -5,13 +5,17 @@ const { createConfiguredProviderRegistry } = require('./providers');
 const { parsePublicHttpsUrl } = require('./url-safety');
 const youtubeOfficial = require('./providers/youtube-official');
 const { resolveAnimeRequest } = require('./anime-title');
+const linkChecker = require('./link-checker');
 
 const pollMs = Math.max(5000, Number(process.env.UPLOADER_POLL_MS || 15000));
 const batchSize = Math.min(500, Math.max(1, Number(process.env.UPLOADER_BATCH_SIZE || 500)));
+const linkCheckIntervalMs = Math.max(60 * 60 * 1000, Number(process.env.UPLOADER_LINK_CHECK_INTERVAL_MS || 60 * 60 * 1000));
+const linkCheckBatchSize = Math.min(100, Math.max(5, Number(process.env.UPLOADER_LINK_CHECK_BATCH_SIZE || 40)));
 
 const db = require('./supabase-db');
 const registry = createConfiguredProviderRegistry();
 let stopping = false;
+let lastLinkCheckAt = 0;
 
 const normalizeTitle = value => String(value || '').toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const makeId = () => 'cand_' + crypto.randomUUID().replace(/-/g, '');
@@ -197,6 +201,56 @@ async function notifyJobOwner(job, message) {
   }
 }
 
+async function notifyLinkCheckAdmins(message) {
+  const botToken = process.env.TELEGRAM_BOT_TOKEN;
+  const chatIds = [...new Set(String(process.env.TELEGRAM_ADMIN_IDS || '')
+    .split(',').map(value => value.trim()).filter(value => /^-?\d+$/.test(value) && value !== '0'))];
+  if (!botToken || !chatIds.length) return;
+  for (const chatId of chatIds) {
+    try {
+      const response = await fetch('https://api.telegram.org/bot' + botToken + '/sendMessage', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ chat_id: chatId, text: message, disable_web_page_preview: true })
+      });
+      const data = await response.json();
+      if (!response.ok || !data.ok) throw new Error(data.description || 'Telegram notification failed');
+    } catch (error) {
+      console.error('Link-check notification failed for admin:', chatId, error.message || String(error));
+    }
+  }
+}
+
+async function runScheduledLinkChecks() {
+  if (Date.now() - lastLinkCheckAt < linkCheckIntervalMs) return;
+  lastLinkCheckAt = Date.now();
+  const result = await linkChecker.checkBatch(db, {
+    limit: linkCheckBatchSize,
+    force: false,
+    maxAgeMs: 24 * 60 * 60 * 1000
+  });
+  if (!result.checked) {
+    console.log('Scheduled link check: no due allowlisted episode links.');
+    return;
+  }
+  const counts = result.summary || {};
+  console.log('Scheduled link check completed:', { checked: result.checked, summary: counts, skipped: result.skipped });
+  const issues = (counts.unavailable || 0) + (counts.verification_required || 0) +
+    (counts.rate_limited || 0) + (counts.temporary_error || 0) + (counts.redirect || 0) + (counts.unknown_response || 0);
+  if (issues) {
+    const details = result.items.filter(item => item.status !== 'reachable').slice(0, 3)
+      .map(item => '• ' + item.title + ' — ' + item.status + (item.httpStatus ? ' (HTTP ' + item.httpStatus + ')' : '') + '\n' + String(item.sourceUrl || '').slice(0, 240))
+      .join('\n');
+    await notifyLinkCheckAdmins('MiraAnime link-check report\nChecked: ' + result.checked +
+      '\nUnavailable: ' + (counts.unavailable || 0) +
+      '\nVerification required: ' + (counts.verification_required || 0) +
+      '\nRate limited: ' + (counts.rate_limited || 0) +
+      '\nTemporary/redirect/uncertain: ' + ((counts.temporary_error || 0) + (counts.redirect || 0) + (counts.unknown_response || 0)) +
+      (details ? '\n\nNeeds attention:\n' + details : '') +
+      '\n\nUse /checklinks to run a manual check. No episodes were deleted or unpublished.');
+  }
+}
+
 async function tick() {
   const job = await claimNextJob();
   if (!job) return;
@@ -230,6 +284,8 @@ async function main() {
   while (!stopping) {
     try { await tick(); }
     catch (error) { console.error('Worker tick failed:', error.message || error); }
+    try { await runScheduledLinkChecks(); }
+    catch (error) { console.error('Scheduled link check failed:', error.message || error); }
     await new Promise(resolve => setTimeout(resolve, pollMs));
   }
 }

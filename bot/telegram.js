@@ -4,6 +4,7 @@ const crypto = require('crypto');
 const db = require('./supabase-db');
 const anilist = require('./providers/anilist-metadata');
 const youtubeOfficial = require('./providers/youtube-official');
+const linkChecker = require('./link-checker');
 
 const token = process.env.TELEGRAM_BOT_TOKEN;
 const allowedIds = new Set(String(process.env.TELEGRAM_ADMIN_IDS || '').split(',').map(x => x.trim()).filter(Boolean));
@@ -28,13 +29,15 @@ async function send(chatId, message) {
 
 const userLanguages = new Map();
 const userFlows = new Map();
+const linkCheckLastRun = new Map();
 
 function langFor(chatId) { return userLanguages.get(String(chatId)) || 'bn'; }
 function keyboard(lang) {
   const bn = lang === 'bn';
   return { keyboard: [
     [{ text: bn ? '➕ Anime যোগ করুন' : '➕ Add anime' }, { text: bn ? '🔎 Anime খুঁজুন' : '🔎 Find anime' }],
-    [{ text: '📋 Review' }, { text: '📊 Status' }],
+    [{ text: '📋 Review' }, { text: '🔍 Link Check' }],
+    [{ text: '📊 Status' }],
     [{ text: '📡 Providers' }, { text: '🇧🇩 বাংলা' }, { text: '🇬🇧 English' }],
     [{ text: '📖 Guide' }],
     [{ text: bn ? '❔ সাহায্য' : '❔ Help' }],
@@ -48,14 +51,14 @@ async function sendGuide(chatId, lang) {
     '➕ Anime যোগ করার নিয়ম\n১) “➕ Anime যোগ করুন” চাপো।\n২) Anime-এর নাম পাঠাও।\n৩) Automatic, Manual বা Both বেছে নাও।\n• Automatic: চালু ও অনুমোদিত Provider-এ খোঁজে।\n• Manual: অনুমোদিত Provider-এর HTTPS URL দিতে হয়।\n• Both: দুই পদ্ধতি ব্যবহার করে।',
     '🔎 Anime খুঁজুন\n“🔎 Anime খুঁজুন” চাপো, তারপর নাম পাঠাও। Bot AniList থেকে poster ও তথ্য দেখাবে। পছন্দ হলে দেখানো AniList ID দিয়ে /createanime ID পাঠিয়ে Anime page তৈরি করো। শুধু search করলেই page তৈরি হয় না।',
     '📋 Review ও Batch Publish\n/review JOB_ID — pending candidate দেখো।\n/approve CANDIDATE_ID — একটি candidate approve করে।\n/approve-batch JOB_ID — eligible batch-এর preview দেখায়।\n/approve-batch JOB_ID CONFIRM — যাচাই করা batch approve করে।\n/publish-batch JOB_ID SERIES_ID — approved episode একসঙ্গে publish করে।\nশুধু অনুমতিপ্রাপ্ত source ও সঠিক episode numbering নিশ্চিত হওয়ার পর CONFIRM দেবে।',
-    '📊 Status, Provider ও Job control\n“📊 Status” বা /status দিয়ে job-এর অবস্থা দেখো।\n“📡 Providers” বা /providers দিয়ে configured provider দেখো।\n/pause JOB_ID — job থামাও।\n/resume JOB_ID — paused job চালাও।\n/cancel JOB_ID — job cancel করো।',
+    '🔍 Link Check\n“🔍 Link Check” চাপো বা /checklinks পাঠাও। Bot প্রতি বার সর্বোচ্চ ৩০টি published link check করবে। Reachable মানে শুধু server response পাওয়া গেছে; player চলছে কি না নিশ্চিত নয়। CAPTCHA/Cloudflare/403 এলে নিজের browser-এ manually verify করতে হবে।\n\n📊 Status, Provider ও Job control\n“📊 Status” বা /status দিয়ে job-এর অবস্থা দেখো।\n“📡 Providers” বা /providers দিয়ে configured provider দেখো।\n/pause JOB_ID — job থামাও।\n/resume JOB_ID — paused job চালাও।\n/cancel JOB_ID — job cancel করো।',
     '🆘 দরকারি কমান্ড\n/start — Main menu\n/guide — এই Guide\n/help — Help/menu\n/myid — Telegram ID দেখায়\nকোনো সমস্যা হলে job ID ও error message রেখে Admin-কে জানাও। শুধু permission-confirmed ও অনুমোদিত source ব্যবহার করো।'
   ] : [
     '📖 MiraAnime Smart Uploader — Quick Guide\n\nUse this bot to search anime, create episode-discovery jobs with approved providers, and review candidates. This is a private admin bot.',
     '➕ Add anime\n1) Tap “➕ Add anime”.\n2) Send the anime title.\n3) Choose Automatic, Manual, or Both.\n• Automatic: searches enabled, approved providers.\n• Manual: requires an HTTPS URL from an approved provider.\n• Both: uses both methods.',
     '🔎 Find anime\nTap “🔎 Find anime” and send a title. The bot shows AniList posters and details. To create a page, use the displayed AniList ID: /createanime ID. Searching alone does not create a page.',
     '📋 Review and batch publishing\n/review JOB_ID — view pending candidates.\n/approve CANDIDATE_ID — approve one candidate.\n/approve-batch JOB_ID — preview eligible candidates.\n/approve-batch JOB_ID CONFIRM — approve the checked batch.\n/publish-batch JOB_ID SERIES_ID — publish approved episodes in a batch.\nOnly confirm after checking source permission and episode numbering.',
-    '📊 Status, providers, and job controls\nUse “📊 Status” or /status to inspect jobs.\nUse “📡 Providers” or /providers to view configured providers.\n/pause JOB_ID\n/resume JOB_ID\n/cancel JOB_ID',
+    '🔍 Link Check\nTap “🔍 Link Check” or send /checklinks. Each manual run checks up to 30 published links. Reachable means the server responded; it does not guarantee player playback. CAPTCHA/Cloudflare/403 challenges require manual browser verification.\n\n📊 Status, providers, and job controls\nUse “📊 Status” or /status to inspect jobs.\nUse “📡 Providers” or /providers to view configured providers.\n/pause JOB_ID\n/resume JOB_ID\n/cancel JOB_ID',
     '🆘 Useful commands\n/start — Main menu\n/guide — This guide\n/help — Help/menu\n/myid — Show your Telegram ID\nIf something fails, keep the Job ID and error message for the admin. Use only permission-confirmed, authorized sources.'
   ];
   for (const page of pages) await send(chatId, page);
@@ -105,6 +108,7 @@ const BOT_COMMANDS = [
   { command: 'publish_batch', description: 'Publish approved candidates to an anime page' },
   { command: 'reject', description: 'Reject one candidate' },
   { command: 'providers', description: 'Show configured providers' },
+  { command: 'checklinks', description: 'Check a batch of published episode links' },
   { command: 'findanime', description: 'Search AniList and preview anime details' },
   { command: 'createanime', description: 'Create an anime page from AniList ID' },
   { command: 'pause', description: 'Pause a job' },
@@ -299,6 +303,39 @@ async function listProviders(chatId) {
   sections.push('Automatic mode searches only enabled adapters. Directory sites are not crawled or embedded. Manual mode accepts only configured allowlisted hosts. Candidate links still require review; no episode is published automatically.');
   return send(chatId, 'Configured source groups\n\n' + sections.join('\n\n'));
 }
+async function checkLinksNow(chatId, actorId) {
+  const key = String(chatId);
+  const now = Date.now();
+  const lastRun = linkCheckLastRun.get(key) || 0;
+  if (now - lastRun < 30_000) return send(chatId, 'Link Check বারবার চালানোর আগে ৩০ সেকেন্ড বিরতি দাও।');
+  linkCheckLastRun.set(key, now);
+  await send(chatId, 'Published episode link check শুরু করছি। একবারে সর্বোচ্চ ৩০টি enabled ও permission-confirmed provider link পরীক্ষা হবে।');
+  const report = await linkChecker.checkBatch(db, { limit: 30, force: true });
+  if (!report.checked) {
+    return send(chatId, 'এই batch-এ check করার মতো allowlisted published link পাওয়া যায়নি। নতুন provider যোগ করতে হলে তার official integration method ও permission confirm করতে হবে।');
+  }
+  const c = report.summary || {};
+  const count = key => Number(c[key] || 0);
+  const details = report.items.filter(item => item.status !== 'reachable').slice(0, 3)
+    .map(item => '• ' + item.title + ' — ' + item.status +
+      (item.httpStatus ? ' (HTTP ' + item.httpStatus + ')' : '') + '\n' + String(item.sourceUrl || '').slice(0, 240))
+    .join('\n');
+  await audit(null, actorId, 'episode_link_check',
+    'Manual link check completed for ' + report.checked + ' published episode(s).');
+  return send(chatId,
+    'MiraAnime Link Check Report\n' +
+    'Checked: ' + report.checked + ' | Available eligible links: ' + report.availableForChecking +
+    '\nReachable: ' + count('reachable') +
+    '\nUnavailable: ' + count('unavailable') +
+    '\nVerification required: ' + count('verification_required') +
+    '\nRate limited: ' + count('rate_limited') +
+    '\nRedirect: ' + count('redirect') +
+    '\nTemporary error: ' + count('temporary_error') +
+    '\nOther/uncertain: ' + count('unknown_response') +
+    (details ? '\n\nNeeds attention:\n' + details : '') +
+    '\n\nNote: HTTP reachable মানেই actual playback confirmed নয়। Verification challenge এলে browser-এ manually check করো। কোনো episode auto-delete/unpublish করা হয়নি।');
+}
+
 async function status(chatId, id) {
   const fields = 'id,anime_title,job_scope,season_number,source_mode,status,total_candidates,published_count,error_count,created_at,options,last_error';
   let query = db.from('uploader_jobs').select(fields)
@@ -573,6 +610,13 @@ async function handle(message) {
   if (txt === '/start' || txt === '/help' || txt === (lang === 'bn' ? '❔ সাহায্য' : '❔ Help')) { userFlows.delete(key); return showMenu(chatId, lang); }
   if (txt === (lang === 'bn' ? '➕ Anime যোগ করুন' : '➕ Add anime')) { userFlows.set(key, { step: 'title' }); return send(chatId, lang === 'bn' ? 'Anime-এর নাম পাঠাও। AniList থেকে সঠিক title বেছে নিলে এক button-এ page তৈরি + episode খোঁজা শুরু হবে।' : 'Send an anime title. Choose the correct AniList result, then one button can create its page and start episode discovery.'); }
   if (txt === (lang === 'bn' ? '🔎 Anime খুঁজুন' : '🔎 Find anime')) { userFlows.set(key, { step: 'find' }); return send(chatId, lang === 'bn' ? 'Anime-এর নাম লিখে পাঠাও।' : 'Send an anime title to search on AniList.'); }
+  if (txt === '🔍 Link Check') {
+    try { return await checkLinksNow(chatId, actorId); }
+    catch (error) {
+      console.error('Telegram link check button failed:', error.message || error);
+      return send(chatId, 'Link Check চালানো যায়নি। একটু পরে /checklinks দিয়ে আবার চেষ্টা করো।');
+    }
+  }
   if (txt === '📋 Review') {
     try { return await reviewQueue(chatId); }
     catch (error) {
@@ -628,6 +672,7 @@ async function handle(message) {
       return await createJob(chatId, actorId, parts[0], 'full_anime', null, command === '/both' ? 'both' : 'manual', parts[1].trim());
     }
     if (command === '/providers') return await listProviders(chatId);
+    if (command === '/checklinks') return await checkLinksNow(chatId, actorId);
     if (command === '/review') return await reviewQueue(chatId, args[0]);
     if (command === '/approve-batch') return await approveBatch(chatId, actorId, args[0], args[1]);
     if (command === '/publish-batch') return await publishBatch(chatId, actorId, args[0], args[1]);
