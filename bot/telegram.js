@@ -666,6 +666,7 @@ async function handle(message) {
       return await createJob(chatId, actorId, parts[0], 'full_anime', null, command === '/both' ? 'both' : 'manual', parts[1].trim());
     }
     if (command === '/providers') return await listProviders(chatId);
+    if (command === '/checklinks') return await checkLinksNow(chatId, actorId);
     if (command === '/review') return await reviewQueue(chatId, args[0]);
     if (command === '/approve-batch') return await approveBatch(chatId, actorId, args[0], args[1]);
     if (command === '/publish-batch') return await publishBatch(chatId, actorId, args[0], args[1]);
