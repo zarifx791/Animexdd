@@ -236,16 +236,16 @@ async function runScheduledLinkChecks() {
   const counts = result.summary || {};
   console.log('Scheduled link check completed:', { checked: result.checked, summary: counts, skipped: result.skipped });
   const issues = (counts.unavailable || 0) + (counts.verification_required || 0) +
-    (counts.rate_limited || 0) + (counts.temporary_error || 0) + (counts.redirect || 0);
+    (counts.rate_limited || 0) + (counts.temporary_error || 0) + (counts.redirect || 0) + (counts.unknown_response || 0);
   if (issues) {
-    const details = result.items.filter(item => item.status !== 'reachable').slice(0, 4)
-      .map(item => '• ' + item.title + ' — ' + item.status + (item.httpStatus ? ' (HTTP ' + item.httpStatus + ')' : '') + '\n' + item.sourceUrl)
+    const details = result.items.filter(item => item.status !== 'reachable').slice(0, 3)
+      .map(item => '• ' + item.title + ' — ' + item.status + (item.httpStatus ? ' (HTTP ' + item.httpStatus + ')' : '') + '\n' + String(item.sourceUrl || '').slice(0, 240))
       .join('\n');
     await notifyLinkCheckAdmins('MiraAnime link-check report\nChecked: ' + result.checked +
       '\nUnavailable: ' + (counts.unavailable || 0) +
       '\nVerification required: ' + (counts.verification_required || 0) +
       '\nRate limited: ' + (counts.rate_limited || 0) +
-      '\nTemporary/redirect issues: ' + ((counts.temporary_error || 0) + (counts.redirect || 0)) +
+      '\nTemporary/redirect/uncertain: ' + ((counts.temporary_error || 0) + (counts.redirect || 0) + (counts.unknown_response || 0)) +
       (details ? '\n\nNeeds attention:\n' + details : '') +
       '\n\nUse /checklinks to run a manual check. No episodes were deleted or unpublished.');
   }
