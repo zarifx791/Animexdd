@@ -74,8 +74,8 @@ async function guidedFlow(chatId, actorId, text, lang) {
   if (flow.step === 'title') {
     const title = safeTitle(text);
     if (!title) { await send(chatId, bn ? 'Anime-এর নাম লিখে পাঠাও।' : 'Please send an anime title.'); return true; }
-    userFlows.set(key, { step: 'mode', title });
-    await telegram('sendMessage', { chat_id: chatId, text: bn ? 'Source কীভাবে খুঁজব? লিখো: Automatic, Manual, অথবা Both' : 'Choose source mode: Automatic, Manual, or Both.' , reply_markup: { keyboard: [[{ text: '⚡ Automatic' }, { text: '🔗 Manual' }, { text: '🔄 Both' }], [{ text: bn ? '❌ বাতিল' : '❌ Cancel' }]], resize_keyboard: true, one_time_keyboard: true } });
+    userFlows.delete(key);
+    await findAnimeMetadata(chatId, title);
     return true;
   }
   if (flow.step === 'mode') {
@@ -118,8 +118,11 @@ async function registerBotMenu() {
   console.log('Telegram command menu registered.');
 }
 
-async function sendPhoto(chatId, photo, caption) {
-  return telegram('sendPhoto', { chat_id: chatId, photo, caption, disable_notification: true });
+async function sendPhoto(chatId, photo, caption, replyMarkup) {
+  return telegram('sendPhoto', {
+    chat_id: chatId, photo, caption, disable_notification: true,
+    ...(replyMarkup ? { reply_markup: replyMarkup } : {})
+  });
 }
 
 function metadataCaption(anime) {
@@ -140,36 +143,74 @@ function metadataCaption(anime) {
 
 async function findAnimeMetadata(chatId, query) {
   const matches = await anilist.searchAnime(query);
-  if (!matches.length) return send(chatId, 'No anime matches found on AniList. Try another title.');
-  await send(chatId, 'AniList found ' + matches.length + ' result(s). Review the poster and details below. Nothing is added to MiraAnime until you send /createanime ANILIST_ID.');
+  if (!matches.length) return send(chatId, 'AniList-এ কোনো মিল পাওয়া যায়নি। নামের spelling বা English/Romaji title দিয়ে আবার চেষ্টা করো।');
+  await send(chatId, 'AniList থেকে ফলাফল এসেছে। সঠিক Anime বেছে নিয়ে নিচের button চাপো।');
   for (const anime of matches) {
     const caption = metadataCaption(anime);
+    const replyMarkup = anime.poster ? {
+      inline_keyboard: [[
+        { text: '➕ Create Manga/Anime page', callback_data: 'mk:' + anime.anilistId },
+        { text: '⚡ Create + find episodes', callback_data: 'go:' + anime.anilistId }
+      ]]
+    } : null;
     if (anime.poster) {
-      try { await sendPhoto(chatId, anime.poster, caption); }
-      catch (error) { await send(chatId, caption + '\nPoster preview could not be loaded by Telegram.'); }
+      try { await sendPhoto(chatId, anime.poster, caption, replyMarkup); }
+      catch (error) {
+        await telegram('sendMessage', {
+          chat_id: chatId, text: caption + '\nPoster preview could not be loaded by Telegram.',
+          ...(replyMarkup ? { reply_markup: replyMarkup } : {})
+        });
+      }
     } else {
-      await send(chatId, caption + '\nNo poster was supplied by AniList; this result cannot be created yet.');
+      await send(chatId, caption + '\nAniList poster দেয়নি, তাই এই result দিয়ে page তৈরি করা যাচ্ছে না।');
     }
   }
 }
 
-async function createAnimeFromMetadata(chatId, actorId, anilistId) {
+async function createAnimeFromMetadata(chatId, actorId, anilistId, discoverAfterCreate = false) {
   const anime = await anilist.getAnimeDetails(anilistId);
-  if (!anime.poster) return send(chatId, 'AniList did not provide a poster for this title. No anime page was created.');
+  if (!anime.poster) return send(chatId, 'AniList did not provide a poster. No Anime page was created.');
   const { data: existing, error: lookupError } = await db.from('anime_series')
     .select('id,title').eq('title', anime.title).limit(1);
   if (lookupError) throw lookupError;
-  if (existing?.length) return send(chatId, 'This anime page already exists: ' + existing[0].title + '\nID: ' + existing[0].id);
-  const row = anilist.toAnimeSeriesRow(anime, 'anime_' + crypto.randomUUID().replace(/-/g, ''));
-  const { data, error } = await db.from('anime_series').insert(row).select('id,title').single();
-  if (error) throw error;
-  await db.from('uploader_audit_events').insert({
-    actor_type: 'telegram', actor_id: String(actorId), event_type: 'anime_metadata_created',
-    message: 'Anime page created from AniList metadata.',
-    details: { animeSeriesId: data.id, anilistId: anime.anilistId, title: anime.title }
-  });
-  return send(chatId, 'Anime page created successfully!\n' + data.title + '\nSeries ID: ' + data.id +
-    '\nPoster, story, year, genre and studio were added.\nNext: use /newjob ' + anime.title + ' to discover episode candidates.');
+  let series;
+  if (existing?.length) {
+    series = existing[0];
+    await send(chatId, 'এই Anime page আগে থেকেই আছে: ' + series.title + '\nনতুন duplicate page তৈরি করিনি।');
+  } else {
+    const row = anilist.toAnimeSeriesRow(anime, 'anime_' + crypto.randomUUID().replace(/-/g, ''));
+    const { data, error } = await db.from('anime_series').insert(row).select('id,title').single();
+    if (error) throw error;
+    series = data;
+    await db.from('uploader_audit_events').insert({
+      actor_type: 'telegram', actor_id: String(actorId), event_type: 'anime_metadata_created',
+      message: 'Anime page created from AniList metadata.',
+      details: { animeSeriesId: data.id, anilistId: anime.anilistId, title: anime.title }
+    });
+    await send(chatId, 'Anime page তৈরি হয়েছে!\n' + data.title + '\nPoster, story, year, genre ও studio যোগ হয়েছে।');
+  }
+  if (discoverAfterCreate) {
+    return createJob(chatId, actorId, series.title, 'full_anime', null, 'automatic', null);
+  }
+  return send(chatId, 'Series ID: ' + series.id + '\nEpisode source খুঁজতে চাইলে পরের ধাপে Add + find episodes button ব্যবহার করো, অথবা /newjob ' + series.title + ' পাঠাও।');
+}
+
+async function handleCallback(query) {
+  if (!query?.id || !query.from?.id || !query.message?.chat?.id) return;
+  const chatId = query.message.chat.id;
+  const actorId = query.from.id;
+  await telegram('answerCallbackQuery', { callback_query_id: query.id });
+  if (!allowedIds.has(String(actorId))) {
+    return send(chatId, 'This bot is private. Your Telegram account is not authorized.');
+  }
+  const match = String(query.data || '').match(/^(mk|go):(\\d{1,10})$/);
+  if (!match) return send(chatId, 'এই button-টি আর valid নেই। আবার Anime search করো।');
+  try {
+    return await createAnimeFromMetadata(chatId, actorId, match[2], match[1] === 'go');
+  } catch (error) {
+    console.error('AniList selection callback failed:', error.message || error);
+    return send(chatId, 'এই Anime select করা যায়নি: ' + String(error.message || error).slice(0, 250));
+  }
 }
 
 function safeTitle(value) {
@@ -520,7 +561,7 @@ async function handle(message) {
   const txt = message.text.trim();
   if (txt === '/guide' || txt === '📖 Guide') { userFlows.delete(key); return sendGuide(chatId, lang); }
   if (txt === '/start' || txt === '/help' || txt === (lang === 'bn' ? '❔ সাহায্য' : '❔ Help')) { userFlows.delete(key); return showMenu(chatId, lang); }
-  if (txt === (lang === 'bn' ? '➕ Anime যোগ করুন' : '➕ Add anime')) { userFlows.set(key, { step: 'title' }); return send(chatId, lang === 'bn' ? 'কোন Anime-এর episode খুঁজব? নাম লিখে পাঠাও।' : 'Which anime should I search episodes for? Send its title.'); }
+  if (txt === (lang === 'bn' ? '➕ Anime যোগ করুন' : '➕ Add anime')) { userFlows.set(key, { step: 'title' }); return send(chatId, lang === 'bn' ? 'Anime-এর নাম পাঠাও। AniList থেকে সঠিক title বেছে নিলে এক button-এ page তৈরি + episode খোঁজা শুরু হবে।' : 'Send an anime title. Choose the correct AniList result, then one button can create its page and start episode discovery.'); }
   if (txt === (lang === 'bn' ? '🔎 Anime খুঁজুন' : '🔎 Find anime')) { userFlows.set(key, { step: 'find' }); return send(chatId, lang === 'bn' ? 'Anime-এর নাম লিখে পাঠাও।' : 'Send an anime title to search on AniList.'); }
   if (txt === '📋 Review') {
     try { return await reviewQueue(chatId); }
@@ -608,7 +649,7 @@ async function initializeWebhook(webhookUrl, secretToken) {
   await telegram('setWebhook', {
     url: webhookUrl,
     secret_token: secretToken,
-    allowed_updates: ['message'],
+    allowed_updates: ['message', 'callback_query'],
     drop_pending_updates: false
   });
   await registerBotMenu();
@@ -616,6 +657,7 @@ async function initializeWebhook(webhookUrl, secretToken) {
 }
 
 async function handleUpdate(update) {
+  if (update?.callback_query) return handleCallback(update.callback_query);
   return handle(update?.message);
 }
 
