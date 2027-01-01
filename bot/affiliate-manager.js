@@ -4,8 +4,8 @@ const STOP_WORDS = new Set(['episode','ep','season','part','the','and','with','f
 
 function terms(value) {
   return String(value || '').toLowerCase()
-    .replace(/[^a-z0-9\\u0980-\\u09ff]+/gi, ' ')
-    .split(/\\s+/).filter(word => word.length > 2 && !STOP_WORDS.has(word));
+    .replace(/[^a-z0-9\u0980-\u09ff]+/gi, ' ')
+    .split(/\s+/).filter(word => word.length > 2 && !STOP_WORDS.has(word));
 }
 
 function scoreProduct(product, context) {
@@ -23,7 +23,7 @@ function scoreProduct(product, context) {
 
 function matchProducts(products, context, limit = 3) {
   return (Array.isArray(products) ? products : [])
-    .filter(item => item && item.active === true && item.approved === true && /^https:\\/\\//i.test(String(item.product_url || '')))
+    .filter(item => item && item.active === true && item.approved === true && /^https:\/\//i.test(String(item.product_url || '')))
     .map(item => ({ ...item, match_score: scoreProduct(item, context) }))
     .filter(item => item.match_score > 0)
     .sort((a, b) => b.match_score - a.match_score || String(a.title).localeCompare(String(b.title)))
