@@ -43,8 +43,8 @@ function constantTimeEqual(a,b) {
 function cookieValue(request,name) {
   const header=request.headers.get("Cookie")||"";
   const safeName=String(name).replace(/[^a-zA-Z0-9_]/g,"");
-  const match=header.match(new RegExp("(?:^|;\s*)"+safeName+"=([^;]*)"));
-  return match?decodeURIComponent(match[1]):"";
+  const pair=header.split(";").map(x=>x.trim()).find(x=>x.startsWith(safeName+"="));
+  return pair?decodeURIComponent(pair.slice(safeName.length+1)):"";
 }
 function sameOrigin(request) {
   const origin=request.headers.get("Origin");
@@ -134,6 +134,7 @@ async function handleApi(request,env) {
       return json({ok:true});
     }
     if(mangaItem&&method==="DELETE"){
+      await env.DB.prepare("DELETE FROM chapters WHERE manga_id=?").bind(mangaItem[1]).run();
       await env.DB.prepare("DELETE FROM manga WHERE id=?").bind(mangaItem[1]).run();
       return json({ok:true});
     }
