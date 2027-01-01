@@ -1,0 +1,9 @@
+{
+  "name": "mira-manga",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "check": "node scripts/check.mjs"
+  }
+}
