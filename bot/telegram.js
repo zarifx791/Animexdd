@@ -605,9 +605,9 @@ async function affiliateStatus(chatId) {
   if (setting.error) throw setting.error;
   const enabled = Boolean(setting.data?.value?.enabled);
   const lines = (providers.data || []).map(p => '• ' + p.name + ' (' + p.region + '): ' + p.status + ' / ' + p.integration_mode);
-  return send(chatId, 'MiraAnime Affiliate Manager\\nAuto Product: ' + (enabled ? 'ON' : 'OFF') +
-    '\\nApproval required: YES\\n\\nProviders:\\n' + (lines.join('\\n') || 'No providers configured') +
-    '\\n\\nPartners stay pending until account/site approval is confirmed.');
+  return send(chatId, 'MiraAnime Affiliate Manager\nAuto Product: ' + (enabled ? 'ON' : 'OFF') +
+    '\nApproval required: YES\n\nProviders:\n' + (lines.join('\n') || 'No providers configured') +
+    '\n\nPartners stay pending until account/site approval is confirmed.');
 }
 
 async function setAutoProduct(chatId, value) {
@@ -635,7 +635,7 @@ async function setAutoProduct(chatId, value) {
 async function addAffiliateProduct(chatId, actorId, raw) {
   const parts = String(raw || '').split('|').map(x => x.trim());
   if (parts.length < 3 || !parts[0] || !parts[1] || !affiliateManager.isSafeHttpsUrl(parts[2])) {
-    return send(chatId, 'Usage:\\n/productadd provider | product title | https://affiliate-tracking-link | keyword1, keyword2\\nExample: /productadd techohut | Anime desk lamp | https://shop.example/track | anime, lamp');
+    return send(chatId, 'Usage:\n/productadd provider | product title | https://affiliate-tracking-link | keyword1, keyword2\nExample: /productadd techohut | Anime desk lamp | https://shop.example/track | anime, lamp');
   }
   const providerId = parts[0].toLowerCase();
   const { data: provider, error: providerError } = await db.from('affiliate_providers')
@@ -654,9 +654,9 @@ async function addAffiliateProduct(chatId, actorId, raw) {
     created_by: String(actorId)
   }).select('id,title').single();
   if (error) throw error;
-  return send(chatId, 'Product saved for review.\\n' + data.title + '\\nID: ' + data.id +
-    '\\nProvider: ' + provider.name + ' (' + provider.status + ')' +
-    '\\nIt will not appear on the website until the provider and product are approved.');
+  return send(chatId, 'Product saved for review.\n' + data.title + '\nID: ' + data.id +
+    '\nProvider: ' + provider.name + ' (' + provider.status + ')' +
+    '\nIt will not appear on the website until the provider and product are approved.');
 }
 
 async function listAffiliateProducts(chatId) {
@@ -664,9 +664,9 @@ async function listAffiliateProducts(chatId) {
     .select('id,title,provider_id,active,approved,click_count').order('created_at', { ascending: false }).limit(15);
   if (error) throw error;
   if (!data?.length) return send(chatId, 'No affiliate products yet. Add one with /productadd.');
-  const lines = data.map(p => p.title + '\\nID: ' + p.id + ' | ' + p.provider_id +
+  const lines = data.map(p => p.title + '\nID: ' + p.id + ' | ' + p.provider_id +
     ' | ' + (p.approved ? 'approved' : 'pending') + ' | clicks: ' + (p.click_count || 0));
-  return send(chatId, 'Recent affiliate products\\n\\n' + lines.join('\\n\\n'));
+  return send(chatId, 'Recent affiliate products\n\n' + lines.join('\n\n'));
 }
 
 async function approveAffiliateProduct(chatId, id) {
