@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
 const worker = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
-new vm.Script(worker, { filename: "src/index.js" });
+new vm.Script(worker.replace(/^export default /m, "const workerModule = "), { filename: "src/index.js" });
 
 for (const file of ["../public/index.html", "../public/admin.html"]) {
   const html = readFileSync(new URL(file, import.meta.url), "utf8");
