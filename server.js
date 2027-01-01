@@ -776,11 +776,17 @@ app.get('/api/episodes/:id/products', async (req, res, next) => {
       if (error) throw error;
       seriesTitle = [series?.title, series?.genre].filter(Boolean).join(' ');
     }
-    const { data: products, error: productsError } = await supabase.from('affiliate_products')
-      .select('id,provider_id,title,product_url,image_url,category,keywords,description,active,approved')
-      .eq('active', true).eq('approved', true).limit(500);
+    const [{ data: products, error: productsError }, { data: approvedProviders, error: providersError }] = await Promise.all([
+      supabase.from('affiliate_products')
+        .select('id,provider_id,title,product_url,image_url,category,keywords,description,active,approved')
+        .eq('active', true).eq('approved', true).limit(500),
+      supabase.from('affiliate_providers').select('id').eq('status', 'approved')
+    ]);
     if (productsError) throw productsError;
-    const matches = affiliateManager.matchProducts(products || [], [seriesTitle, episode.title].join(' '), settings.max_products_per_episode || 3);
+    if (providersError) throw providersError;
+    const approvedProviderIds = new Set((approvedProviders || []).map(provider => provider.id));
+    const eligibleProducts = (products || []).filter(product => approvedProviderIds.has(product.provider_id));
+    const matches = affiliateManager.matchProducts(eligibleProducts, [seriesTitle, episode.title].join(' '), settings.max_products_per_episode || 3);
     res.json(matches.map(({ match_score, ...product }) => ({
       id: product.id, provider: product.provider_id, title: product.title,
       imageUrl: product.image_url, category: product.category, description: product.description,
@@ -791,7 +797,7 @@ app.get('/api/episodes/:id/products', async (req, res, next) => {
 app.get('/api/affiliate/click/:id', async (req, res, next) => {
   try {
     const { data: product, error } = await supabase.from('affiliate_products')
-      .select('id,product_url,active,approved').eq('id', req.params.id).maybeSingle();
+      .select('id,product_url,active,approved,click_count').eq('id', req.params.id).maybeSingle();
     if (error) throw error;
     if (!product || !product.active || !product.approved || !affiliateManager.isSafeHttpsUrl(product.product_url)) {
       return res.status(404).send('Product link unavailable.');
