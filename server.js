@@ -654,6 +654,164 @@ app.post('/api/admin/uploader/candidates/:candidateId/publish', adminOnly, async
 
 
 
+
+const affiliateManager = require('./bot/affiliate-manager');
+
+// Affiliate catalogue: partner integrations remain pending until separately approved.
+app.get('/api/admin/affiliate/providers', adminOnly, async (_req, res, next) => {
+  try {
+    const { data, error } = await supabase.from('affiliate_providers').select('*').order('region').order('name');
+    if (error) throw error;
+    res.json(data || []);
+  } catch (e) { next(e); }
+});
+app.patch('/api/admin/affiliate/providers/:id', adminOnly, async (req, res, next) => {
+  try {
+    const id = String(req.params.id || '').toLowerCase();
+    const update = {};
+    if (['pending', 'approved', 'disabled'].includes(req.body?.status)) update.status = req.body.status;
+    if (['manual', 'feed', 'api'].includes(req.body?.integrationMode)) update.integration_mode = req.body.integrationMode;
+    if (typeof req.body?.notes === 'string') update.notes = req.body.notes.slice(0, 1000);
+    if (!Object.keys(update).length) return res.status(400).json({ error: 'No valid provider settings supplied.' });
+    update.updated_at = new Date().toISOString();
+    const { data, error } = await supabase.from('affiliate_providers').update(update).eq('id', id).select().maybeSingle();
+    if (error) throw error;
+    if (!data) return res.status(404).json({ error: 'Affiliate provider not found.' });
+    res.json(data);
+  } catch (e) { next(e); }
+});
+app.get('/api/admin/affiliate/products', adminOnly, async (_req, res, next) => {
+  try {
+    const { data, error } = await supabase.from('affiliate_products').select('id,provider_id,title,product_url,image_url,category,keywords,description,active,approved,created_at,click_count').order('created_at', { ascending: false }).limit(300);
+    if (error) throw error;
+    res.json(data || []);
+  } catch (e) { next(e); }
+});
+app.post('/api/admin/affiliate/products', adminOnly, async (req, res, next) => {
+  try {
+    const providerId = String(req.body?.providerId || '').toLowerCase();
+    const title = String(req.body?.title || '').trim().slice(0, 180);
+    const productUrl = String(req.body?.productUrl || '').trim();
+    if (!title || !affiliateManager.isSafeHttpsUrl(productUrl)) {
+      return res.status(400).json({ error: 'A product title and public HTTPS tracking URL are required.' });
+    }
+    const { data: provider, error: providerError } = await supabase.from('affiliate_providers').select('id,status').eq('id', providerId).maybeSingle();
+    if (providerError) throw providerError;
+    if (!provider) return res.status(404).json({ error: 'Affiliate provider not found.' });
+    const keywords = Array.isArray(req.body?.keywords)
+      ? req.body.keywords.map(x => String(x).trim().slice(0, 60)).filter(Boolean).slice(0, 30)
+      : String(req.body?.keywords || '').split(',').map(x => x.trim().slice(0, 60)).filter(Boolean).slice(0, 30);
+    const row = {
+      id: newId(), provider_id: providerId, title, product_url: productUrl,
+      image_url: affiliateManager.isSafeHttpsUrl(req.body?.imageUrl) ? String(req.body.imageUrl).slice(0, 1000) : '',
+      category: String(req.body?.category || '').trim().slice(0, 80),
+      keywords, description: String(req.body?.description || '').trim().slice(0, 500),
+      active: true, approved: false, created_by: 'web-admin'
+    };
+    const { data, error } = await supabase.from('affiliate_products').insert(row).select('id,provider_id,title,product_url,category,keywords,active,approved,created_at').single();
+    if (error) throw error;
+    res.status(201).json({ ...data, providerStatus: provider.status, message: 'Product saved for admin review; it will not appear until approved.' });
+  } catch (e) { next(e); }
+});
+app.patch('/api/admin/affiliate/products/:id', adminOnly, async (req, res, next) => {
+  try {
+    const update = {};
+    if (typeof req.body?.approved === 'boolean') update.approved = req.body.approved;
+    if (typeof req.body?.active === 'boolean') update.active = req.body.active;
+    if (typeof req.body?.title === 'string' && req.body.title.trim()) update.title = req.body.title.trim().slice(0, 180);
+    if (typeof req.body?.productUrl === 'string') {
+      if (!affiliateManager.isSafeHttpsUrl(req.body.productUrl)) return res.status(400).json({ error: 'Product URL must be public HTTPS.' });
+      update.product_url = req.body.productUrl.trim();
+    }
+    if (!Object.keys(update).length) return res.status(400).json({ error: 'No valid product changes supplied.' });
+    update.updated_at = new Date().toISOString();
+    const { data, error } = await supabase.from('affiliate_products').update(update).eq('id', req.params.id).select('id,provider_id,title,product_url,active,approved,click_count').maybeSingle();
+    if (error) throw error;
+    if (!data) return res.status(404).json({ error: 'Affiliate product not found.' });
+    res.json(data);
+  } catch (e) { next(e); }
+});
+app.delete('/api/admin/affiliate/products/:id', adminOnly, async (req, res, next) => {
+  try {
+    const { data, error } = await supabase.from('affiliate_products').delete().eq('id', req.params.id).select('id');
+    if (error) throw error;
+    if (!data?.length) return res.status(404).json({ error: 'Affiliate product not found.' });
+    res.json({ ok: true });
+  } catch (e) { next(e); }
+});
+app.get('/api/admin/affiliate/settings', adminOnly, async (_req, res, next) => {
+  try {
+    const { data, error } = await supabase.from('affiliate_settings').select('value').eq('key', 'auto_product').maybeSingle();
+    if (error) throw error;
+    res.json(data?.value || { enabled: false, max_products_per_episode: 3, require_approval: true });
+  } catch (e) { next(e); }
+});
+app.patch('/api/admin/affiliate/settings', adminOnly, async (req, res, next) => {
+  try {
+    const { data: current, error: readError } = await supabase.from('affiliate_settings').select('value').eq('key', 'auto_product').maybeSingle();
+    if (readError) throw readError;
+    const value = {
+      ...(current?.value || {}),
+      enabled: typeof req.body?.enabled === 'boolean' ? req.body.enabled : Boolean(current?.value?.enabled),
+      max_products_per_episode: Math.max(1, Math.min(5, Number(req.body?.maxProductsPerEpisode || current?.value?.max_products_per_episode || 3))),
+      require_approval: true
+    };
+    const { error } = await supabase.from('affiliate_settings').upsert({ key: 'auto_product', value, updated_at: new Date().toISOString() }, { onConflict: 'key' });
+    if (error) throw error;
+    res.json(value);
+  } catch (e) { next(e); }
+});
+app.get('/api/episodes/:id/products', async (req, res, next) => {
+  try {
+    const { data: setting, error: settingError } = await supabase.from('affiliate_settings').select('value').eq('key', 'auto_product').maybeSingle();
+    if (settingError) throw settingError;
+    const settings = setting?.value || {};
+    if (!settings.enabled) return res.json([]);
+    const { data: episode, error: episodeError } = await supabase.from('episodes').select('id,title,series_id,published').eq('id', req.params.id).eq('published', true).maybeSingle();
+    if (episodeError) throw episodeError;
+    if (!episode) return res.status(404).json({ error: 'Episode not found.' });
+    let seriesTitle = '';
+    if (episode.series_id) {
+      const { data: series, error } = await supabase.from('anime_series').select('title,genre').eq('id', episode.series_id).maybeSingle();
+      if (error) throw error;
+      seriesTitle = [series?.title, series?.genre].filter(Boolean).join(' ');
+    }
+    const [{ data: products, error: productsError }, { data: approvedProviders, error: providersError }] = await Promise.all([
+      supabase.from('affiliate_products')
+        .select('id,provider_id,title,product_url,image_url,category,keywords,description,active,approved')
+        .eq('active', true).eq('approved', true).limit(500),
+      supabase.from('affiliate_providers').select('id').eq('status', 'approved')
+    ]);
+    if (productsError) throw productsError;
+    if (providersError) throw providersError;
+    const approvedProviderIds = new Set((approvedProviders || []).map(provider => provider.id));
+    const eligibleProducts = (products || []).filter(product => approvedProviderIds.has(product.provider_id));
+    const matches = affiliateManager.matchProducts(eligibleProducts, [seriesTitle, episode.title].join(' '), settings.max_products_per_episode || 3);
+    res.json(matches.map(({ match_score, ...product }) => ({
+      id: product.id, provider: product.provider_id, title: product.title,
+      imageUrl: product.image_url, category: product.category, description: product.description,
+      url: '/api/affiliate/click/' + encodeURIComponent(product.id) + '?episodeId=' + encodeURIComponent(episode.id)
+    })));
+  } catch (e) { next(e); }
+});
+app.get('/api/affiliate/click/:id', async (req, res, next) => {
+  try {
+    const { data: product, error } = await supabase.from('affiliate_products')
+      .select('id,product_url,active,approved,click_count').eq('id', req.params.id).maybeSingle();
+    if (error) throw error;
+    if (!product || !product.active || !product.approved || !affiliateManager.isSafeHttpsUrl(product.product_url)) {
+      return res.status(404).send('Product link unavailable.');
+    }
+    const episodeId = String(req.query.episodeId || '').slice(0, 100);
+    const { error: clickError } = await supabase.from('affiliate_clicks').insert({ product_id: product.id, episode_id: episodeId });
+    if (clickError) console.error('Affiliate click log failed:', clickError.message);
+    const { error: countError } = await supabase.from('affiliate_products').update({ click_count: (Number(product.click_count) || 0) + 1 }).eq('id', product.id);
+    if (countError) console.error('Affiliate click counter failed:', countError.message);
+    return res.redirect(302, product.product_url);
+  } catch (e) { next(e); }
+});
+
+
 const aiGuideRequests = new Map();
 app.post('/api/ai-guide', async (req, res) => {
   try {
