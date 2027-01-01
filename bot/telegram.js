@@ -5,6 +5,7 @@ const db = require('./supabase-db');
 const anilist = require('./providers/anilist-metadata');
 const youtubeOfficial = require('./providers/youtube-official');
 const linkChecker = require('./link-checker');
+const affiliateManager = require('./affiliate-manager');
 
 const token = process.env.TELEGRAM_BOT_TOKEN;
 const allowedIds = new Set(String(process.env.TELEGRAM_ADMIN_IDS || '').split(',').map(x => x.trim()).filter(Boolean));
@@ -114,6 +115,11 @@ const BOT_COMMANDS = [
   { command: 'pause', description: 'Pause a job' },
   { command: 'resume', description: 'Resume a paused job' },
   { command: 'cancel', description: 'Cancel a job' },
+  { command: 'affiliate', description: 'Show affiliate providers and Auto Product status' },
+  { command: 'autoproduct', description: 'Enable or disable automatic product matching' },
+  { command: 'productadd', description: 'Add an affiliate tracking link for review' },
+  { command: 'products', description: 'List affiliate products and approval status' },
+  { command: 'productapprove', description: 'Approve a product from an approved provider' },
   { command: 'myid', description: 'Show your Telegram numeric ID' }
 ];
 
@@ -589,6 +595,97 @@ async function setJobStatus(chatId, actorId, id, action) {
   return send(chatId, 'Job ' + action + ' requested. Current state: ' + next + '.');
 }
 
+
+async function affiliateStatus(chatId) {
+  const [providers, setting] = await Promise.all([
+    db.from('affiliate_providers').select('id,name,region,status,integration_mode').order('region').order('name'),
+    db.from('affiliate_settings').select('value').eq('key', 'auto_product').maybeSingle()
+  ]);
+  if (providers.error) throw providers.error;
+  if (setting.error) throw setting.error;
+  const enabled = Boolean(setting.data?.value?.enabled);
+  const lines = (providers.data || []).map(p => '• ' + p.name + ' (' + p.region + '): ' + p.status + ' / ' + p.integration_mode);
+  return send(chatId, 'MiraAnime Affiliate Manager\\nAuto Product: ' + (enabled ? 'ON' : 'OFF') +
+    '\\nApproval required: YES\\n\\nProviders:\\n' + (lines.join('\\n') || 'No providers configured') +
+    '\\n\\nPartners stay pending until account/site approval is confirmed.');
+}
+
+async function setAutoProduct(chatId, value) {
+  if (!['on', 'off'].includes(String(value || '').toLowerCase())) {
+    return send(chatId, 'Usage: /autoproduct on OR /autoproduct off');
+  }
+  const enabled = String(value).toLowerCase() === 'on';
+  const { data: current, error: readError } = await db.from('affiliate_settings')
+    .select('value').eq('key', 'auto_product').maybeSingle();
+  if (readError) throw readError;
+  const settings = {
+    ...(current?.value || {}),
+    enabled,
+    max_products_per_episode: 3,
+    require_approval: true
+  };
+  const { error } = await db.from('affiliate_settings').upsert({
+    key: 'auto_product', value: settings, updated_at: new Date().toISOString()
+  }, { onConflict: 'key' });
+  if (error) throw error;
+  return send(chatId, 'Auto Product is now ' + (enabled ? 'ON' : 'OFF') +
+    '. Only active, approved products from approved providers can appear.');
+}
+
+async function addAffiliateProduct(chatId, actorId, raw) {
+  const parts = String(raw || '').split('|').map(x => x.trim());
+  if (parts.length < 3 || !parts[0] || !parts[1] || !affiliateManager.isSafeHttpsUrl(parts[2])) {
+    return send(chatId, 'Usage:\\n/productadd provider | product title | https://affiliate-tracking-link | keyword1, keyword2\\nExample: /productadd techohut | Anime desk lamp | https://shop.example/track | anime, lamp');
+  }
+  const providerId = parts[0].toLowerCase();
+  const { data: provider, error: providerError } = await db.from('affiliate_providers')
+    .select('id,name,status').eq('id', providerId).maybeSingle();
+  if (providerError) throw providerError;
+  if (!provider) return send(chatId, 'Unknown provider. Use /affiliate to see provider IDs.');
+  const keywords = String(parts[3] || '').split(',').map(x => x.trim()).filter(Boolean).slice(0, 30);
+  const { data, error } = await db.from('affiliate_products').insert({
+    id: 'prod_' + crypto.randomBytes(12).toString('hex'),
+    provider_id: providerId,
+    title: parts[1].slice(0, 180),
+    product_url: parts[2],
+    keywords,
+    active: true,
+    approved: false,
+    created_by: String(actorId)
+  }).select('id,title').single();
+  if (error) throw error;
+  return send(chatId, 'Product saved for review.\\n' + data.title + '\\nID: ' + data.id +
+    '\\nProvider: ' + provider.name + ' (' + provider.status + ')' +
+    '\\nIt will not appear on the website until the provider and product are approved.');
+}
+
+async function listAffiliateProducts(chatId) {
+  const { data, error } = await db.from('affiliate_products')
+    .select('id,title,provider_id,active,approved,click_count').order('created_at', { ascending: false }).limit(15);
+  if (error) throw error;
+  if (!data?.length) return send(chatId, 'No affiliate products yet. Add one with /productadd.');
+  const lines = data.map(p => p.title + '\\nID: ' + p.id + ' | ' + p.provider_id +
+    ' | ' + (p.approved ? 'approved' : 'pending') + ' | clicks: ' + (p.click_count || 0));
+  return send(chatId, 'Recent affiliate products\\n\\n' + lines.join('\\n\\n'));
+}
+
+async function approveAffiliateProduct(chatId, id) {
+  if (!/^prod_[a-f0-9]{24}$/.test(String(id || ''))) return send(chatId, 'Usage: /productapprove PRODUCT_ID');
+  const { data: product, error: readError } = await db.from('affiliate_products')
+    .select('id,title,provider_id').eq('id', id).maybeSingle();
+  if (readError) throw readError;
+  if (!product) return send(chatId, 'Product not found.');
+  const { data: provider, error: providerError } = await db.from('affiliate_providers')
+    .select('status').eq('id', product.provider_id).maybeSingle();
+  if (providerError) throw providerError;
+  if (provider?.status !== 'approved') return send(chatId, 'Cannot approve this product yet: its affiliate provider is not approved. Confirm the partner account and terms first.');
+  const { error } = await db.from('affiliate_products').update({
+    approved: true, updated_at: new Date().toISOString()
+  }).eq('id', id);
+  if (error) throw error;
+  return send(chatId, 'Approved: ' + product.title + '. It can be matched when Auto Product is ON.');
+}
+
 async function handle(message) {
   if (!message?.text || !message.chat?.id) return;
   const chatId = message.chat.id;
@@ -658,6 +755,11 @@ async function handle(message) {
         '/pause JOB_ID\n/resume JOB_ID\n/cancel JOB_ID\n\n' +
         'Jobs start in Approval Mode. No episode is published automatically by this first version.');
     }
+    if (command === '/affiliate') return await affiliateStatus(chatId);
+    if (command === '/autoproduct') return await setAutoProduct(chatId, args[0]);
+    if (command === '/productadd') return await addAffiliateProduct(chatId, actorId, message.text.slice(commandRaw.length).trim());
+    if (command === '/products') return await listAffiliateProducts(chatId);
+    if (command === '/productapprove') return await approveAffiliateProduct(chatId, args[0]);
     if (command === '/findanime') return await findAnimeMetadata(chatId, args.join(' '));
     if (command === '/createanime') return await createAnimeFromMetadata(chatId, actorId, args[0]);
     if (command === '/newjob') return await createJob(chatId, actorId, args.join(' '), 'full_anime', null, 'automatic', null);
