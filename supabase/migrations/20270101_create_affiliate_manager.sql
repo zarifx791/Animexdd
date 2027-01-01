@@ -58,4 +58,16 @@ insert into public.affiliate_settings (key, value)
 values ('auto_product', '{"enabled": false, "max_products_per_episode": 3, "require_approval": true}'::jsonb)
 on conflict (key) do nothing;
 
+-- Defense in depth: only the server's service-role client may access these tables.
+alter table public.affiliate_providers enable row level security;
+alter table public.affiliate_products enable row level security;
+alter table public.affiliate_settings enable row level security;
+alter table public.affiliate_clicks enable row level security;
+
+revoke all on table public.affiliate_providers, public.affiliate_products,
+  public.affiliate_settings, public.affiliate_clicks from anon, authenticated;
+grant select, insert, update, delete on table public.affiliate_providers,
+  public.affiliate_products, public.affiliate_settings, public.affiliate_clicks to service_role;
+grant usage, select on sequence public.affiliate_clicks_id_seq to service_role;
+
 -- Service-role server access only. Do not expose provider credentials or write keys in client code.
