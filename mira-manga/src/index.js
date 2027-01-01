@@ -43,7 +43,7 @@ function constantTimeEqual(a,b) {
 function cookieValue(request,name) {
   const header=request.headers.get("Cookie")||"";
   const safeName=String(name).replace(/[^a-zA-Z0-9_]/g,"");
-  const match=header.match(new RegExp("(?:^|;\\\\s*)"+safeName+"=([^;]*)"));
+  const match=header.match(new RegExp("(?:^|;\s*)"+safeName+"=([^;]*)"));
   return match?decodeURIComponent(match[1]):"";
 }
 function sameOrigin(request) {
@@ -96,7 +96,7 @@ async function handleApi(request,env) {
     const body=await readJson(request);
     const contentUrl=clean(body.contentUrl,1500), workTitle=clean(body.workTitle,180);
     const reason=clean(body.reason,1200), contactEmail=clean(body.contactEmail,180);
-    if(!safeHttps(contentUrl)||reason.length<12||!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(contactEmail))
+    if(!safeHttps(contentUrl)||reason.length<12||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail))
       return json({error:"Add a valid HTTPS content link, a clear reason and a contact email."},400);
     await env.DB.prepare("INSERT INTO rights_reports (id,content_url,work_title,reason,contact_email) VALUES (?,?,?,?,?)")
       .bind(crypto.randomUUID(),contentUrl,workTitle,reason,contactEmail).run();
@@ -125,7 +125,7 @@ async function handleApi(request,env) {
         .bind(id,slug,title,clean(body.description,3000),clean(body.author,160),clean(body.genres,300),coverUrl,rightsBasis,rightsNote,status).run();
       return json({ok:true,id,slug,status},201);
     }
-    const mangaItem=path.match(/^\\/api\\/admin\\/manga\\/([a-f0-9-]+)$/i);
+    const mangaItem=path.match(/^\/api\/admin\/manga\/([a-f0-9-]+)$/i);
     if(mangaItem&&method==="PATCH"){
       const body=await readJson(request);
       if(!["published","draft"].includes(body.status))return json({error:"Status must be published or draft."},400);
@@ -137,7 +137,7 @@ async function handleApi(request,env) {
       await env.DB.prepare("DELETE FROM manga WHERE id=?").bind(mangaItem[1]).run();
       return json({ok:true});
     }
-    const bulk=path.match(/^\\/api\\/admin\\/manga\\/([a-f0-9-]+)\\/chapters\\/bulk$/i);
+    const bulk=path.match(/^\/api\/admin\/manga\/([a-f0-9-]+)\/chapters\/bulk$/i);
     if(bulk&&method==="POST"){
       const body=await readJson(request), mangaId=bulk[1], urls=Array.isArray(body.urls)?body.urls:[];
       const start=Number(body.startNumber??1), step=Number(body.step??1), prefix=clean(body.titlePrefix||"Chapter",80)||"Chapter";
@@ -160,7 +160,7 @@ async function handleApi(request,env) {
       await env.DB.prepare("UPDATE manga SET updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(mangaId).run();
       return json({ok:true,added:statements.length},201);
     }
-    const chapterItem=path.match(/^\\/api\\/admin\\/chapters\\/([a-f0-9-]+)$/i);
+    const chapterItem=path.match(/^\/api\/admin\/chapters\/([a-f0-9-]+)$/i);
     if(chapterItem&&method==="PATCH"){
       const body=await readJson(request), published=body.published===true?1:body.published===false?0:null;
       if(published===null)return json({error:"Published must be true or false."},400);
@@ -175,7 +175,7 @@ async function handleApi(request,env) {
       const reports=await env.DB.prepare("SELECT * FROM rights_reports ORDER BY created_at DESC LIMIT 100").all();
       return json(reports.results||[]);
     }
-    const reportItem=path.match(/^\\/api\\/admin\\/reports\\/([a-f0-9-]+)$/i);
+    const reportItem=path.match(/^\/api\/admin\/reports\/([a-f0-9-]+)$/i);
     if(reportItem&&method==="PATCH"){
       const body=await readJson(request);
       if(!["new","reviewing","resolved"].includes(body.status))return json({error:"Invalid report status."},400);
@@ -191,7 +191,7 @@ async function handleApi(request,env) {
       .bind(q,q,q,q).all();
     return json(result.results||[]);
   }
-  const series=path.match(/^\\/api\\/manga\\/([a-z0-9-]+)$/i);
+  const series=path.match(/^\/api\/manga\/([a-z0-9-]+)$/i);
   if(series&&method==="GET"){
     const manga=await env.DB.prepare("SELECT id,slug,title,description,author,genres,cover_url,updated_at FROM manga WHERE slug=? AND status='published'").bind(series[1]).first();
     if(!manga)return json({error:"Manga not found."},404);
