@@ -1,0 +1,35 @@
+name: MiraManga checks
+
+on:
+  push:
+    paths:
+      - "mira-manga/**"
+      - ".github/workflows/mira-manga-check.yml"
+  pull_request:
+    paths:
+      - "mira-manga/**"
+      - ".github/workflows/mira-manga-check.yml"
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check Worker, browser scripts, config and migration
+        working-directory: mira-manga
+        run: npm run check
+      - name: Apply migration to an in-memory SQLite database
+        working-directory: mira-manga
+        run: |
+          python3 - <<'PY'
+          import pathlib, sqlite3
+          db = sqlite3.connect(":memory:")
+          db.executescript(pathlib.Path("migrations/0001_init.sql").read_text())
+          tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+          required = {"manga", "chapters", "admin_login_attempts", "rights_reports"}
+          assert required.issubset(tables), required - tables
+          print("SQLite migration check passed.")
+          PY
