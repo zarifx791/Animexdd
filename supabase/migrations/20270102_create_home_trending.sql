@@ -12,9 +12,9 @@ values ('home', false)
 on conflict (id) do nothing;
 
 create table if not exists public.anime_home_ranking (
-  series_id text primary key,
-  anilist_id integer not null,
-  rank integer not null check (rank > 0),
+  series_id text primary key references public.anime_series(id) on delete cascade,
+  anilist_id integer not null unique,
+  rank integer not null unique check (rank > 0),
   trending integer not null default 0,
   popularity integer not null default 0,
   average_score integer,
