@@ -40,7 +40,7 @@ function keyboard(lang) {
     [{ text: bn ? '➕ Anime যোগ করুন' : '➕ Add anime' }, { text: bn ? '🔎 Anime খুঁজুন' : '🔎 Find anime' }],
     [{ text: '📋 Review' }, { text: '🔍 Link Check' }],
     [{ text: '📊 Status' }],
-    [{ text: '📡 Providers' }, { text: '🎛 Players' }],\n
+    [{ text: '📡 Providers' }, { text: '🎛 Players' }],
     [{ text: '🇧🇩 বাংলা' }, { text: '🇬🇧 English' }],
     [{ text: '📖 Guide' }],
     [{ text: bn ? '❔ সাহায্য' : '❔ Help' }],
@@ -110,7 +110,7 @@ const BOT_COMMANDS = [
   { command: 'approve_batch', description: 'Preview or approve eligible candidates in a batch' },
   { command: 'publish_batch', description: 'Publish approved candidates to an anime page' },
   { command: 'reject', description: 'Reject one candidate' },
-  { command: 'providers', description: 'Show configured providers' },\n  
+  { command: 'providers', description: 'Show configured providers' },
   { command: 'players', description: 'Show MiraAnime player integration status' },
   { command: 'checklinks', description: 'Check a batch of published episode links' },
   { command: 'findanime', description: 'Search AniList and preview anime details' },
