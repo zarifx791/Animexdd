@@ -6,6 +6,7 @@ const anilist = require('./providers/anilist-metadata');
 const youtubeOfficial = require('./providers/youtube-official');
 const linkChecker = require('./link-checker');
 const affiliateManager = require('./affiliate-manager');
+const trendingManager = require('./trending-manager');
 
 const token = process.env.TELEGRAM_BOT_TOKEN;
 const allowedIds = new Set(String(process.env.TELEGRAM_ADMIN_IDS || '').split(',').map(x => x.trim()).filter(Boolean));
@@ -39,7 +40,8 @@ function keyboard(lang) {
     [{ text: bn ? '➕ Anime যোগ করুন' : '➕ Add anime' }, { text: bn ? '🔎 Anime খুঁজুন' : '🔎 Find anime' }],
     [{ text: '📋 Review' }, { text: '🔍 Link Check' }],
     [{ text: '📊 Status' }],
-    [{ text: '📡 Providers' }, { text: '🇧🇩 বাংলা' }, { text: '🇬🇧 English' }],
+    [{ text: '📡 Providers' }, { text: '📈 Auto Trending' }],
+    [{ text: '🇧🇩 বাংলা' }, { text: '🇬🇧 English' }],
     [{ text: '📖 Guide' }],
     [{ text: bn ? '❔ সাহায্য' : '❔ Help' }],
     [{ text: bn ? '❌ বাতিল' : '❌ Cancel' }]
@@ -109,6 +111,7 @@ const BOT_COMMANDS = [
   { command: 'publish_batch', description: 'Publish approved candidates to an anime page' },
   { command: 'reject', description: 'Reject one candidate' },
   { command: 'providers', description: 'Show configured providers' },
+  { command: 'autotrending', description: 'Control automatic AniList trending order' },
   { command: 'checklinks', description: 'Check a batch of published episode links' },
   { command: 'findanime', description: 'Search AniList and preview anime details' },
   { command: 'createanime', description: 'Create an anime page from AniList ID' },
@@ -213,6 +216,11 @@ async function handleCallback(query) {
   if (!allowedIds.has(String(actorId))) {
     return send(chatId, 'This bot is private. Your Telegram account is not authorized.');
   }
+  const trendMatch = String(query.data || '').match(/^trend:(on|off|refresh)$/);
+  if (trendMatch) {
+    try { return await manageAutoTrending(chatId, actorId, trendMatch[1]); }
+    catch (error) { console.error('Auto Trending callback failed:', error.message || error); return send(chatId, 'Auto Trending update failed. Check that the homepage trending migration has been applied.'); }
+  }
   const match = String(query.data || '').match(/^(mk|go):(\d{1,10})$/);
   if (!match) return send(chatId, 'এই button-টি আর valid নেই। আবার Anime search করো।');
   if (query.message?.message_id) {
@@ -309,6 +317,47 @@ async function listProviders(chatId) {
   sections.push('Automatic mode searches only enabled adapters. Directory sites are not crawled or embedded. Manual mode accepts only configured allowlisted hosts. Candidate links still require review; no episode is published automatically.');
   return send(chatId, 'Configured source groups\n\n' + sections.join('\n\n'));
 }
+async function showAutoTrending(chatId) {
+  const settings = await trendingManager.getSettings(db);
+  const state = settings.auto_enabled ? 'ON' : 'OFF';
+  const refreshed = settings.last_refreshed_at
+    ? new Date(settings.last_refreshed_at).toLocaleString('en-GB', { timeZone: 'Asia/Dhaka' })
+    : 'Not refreshed yet';
+  return telegram('sendMessage', {
+    chat_id: chatId,
+    text: 'MiraAnime Auto Trending\nStatus: ' + state +
+      '\nLast refresh: ' + refreshed +
+      '\n\nThe bot checks AniList public trending/popularity data and ranks only exact, unambiguous matches already in your MiraAnime catalogue. Other catalogue titles stay visible below. It never adds or plays an anime automatically.',
+    reply_markup: { inline_keyboard: [
+      [{ text: '✅ Enable', callback_data: 'trend:on' }, { text: '⏸ Disable', callback_data: 'trend:off' }],
+      [{ text: '🔄 Refresh now', callback_data: 'trend:refresh' }]
+    ] }
+  });
+}
+
+async function manageAutoTrending(chatId, actorId, action) {
+  if (action === 'on') await trendingManager.setEnabled(db, true);
+  else if (action === 'off') await trendingManager.setEnabled(db, false);
+  else if (action !== 'refresh') return send(chatId, 'Usage: /autotrending on | off | refresh | status');
+
+  if (action === 'off') {
+    await audit(null, actorId, 'auto_trending_disabled', 'Automatic homepage trending order disabled.');
+    return send(chatId, 'Auto Trending OFF. Main Page is back to the normal catalogue order.');
+  }
+  try {
+    const result = await trendingManager.refreshTrending(db);
+    await audit(null, actorId, 'auto_trending_refreshed',
+      'AniList trending refresh matched ' + result.matched + ' local catalogue titles.');
+    return send(chatId, 'Auto Trending ' + (action === 'on' ? 'ON' : 'refreshed') +
+      '\nAniList results checked: ' + result.fetched +
+      '\nExact local catalogue matches ranked: ' + result.matched +
+      '\nUnmatched/ambiguous titles were not added. Other anime remain below the ranked titles.');
+  } catch (error) {
+    if (action === 'on') await trendingManager.setEnabled(db, false);
+    throw error;
+  }
+}
+
 async function checkLinksNow(chatId, actorId) {
   const key = String(chatId);
   const now = Date.now();
@@ -728,6 +777,10 @@ async function handle(message) {
       return send(chatId, 'Could not load status. Please try /status again.');
     }
   }
+  if (txt === '📈 Auto Trending') {
+    try { return await showAutoTrending(chatId); }
+    catch (error) { console.error('Auto Trending menu failed:', error.message || error); return send(chatId, 'Auto Trending is not ready yet. Apply the homepage trending migration first.'); }
+  }
   if (txt === '📡 Providers') {
     try { return await listProviders(chatId); }
     catch (error) {
@@ -772,6 +825,11 @@ async function handle(message) {
       const parts = message.text.slice(commandRaw.length).trim().split('|');
       if (parts.length !== 2) return await send(chatId, 'Usage: /' + command.slice(1) + ' Anime Name | https://approved-host/path');
       return await createJob(chatId, actorId, parts[0], 'full_anime', null, command === '/both' ? 'both' : 'manual', parts[1].trim());
+    }
+    if (command === '/autotrending') {
+      const action = String(args[0] || 'status').toLowerCase();
+      if (action === 'status') return await showAutoTrending(chatId);
+      return await manageAutoTrending(chatId, actorId, action);
     }
     if (command === '/providers') return await listProviders(chatId);
     if (command === '/checklinks') return await checkLinksNow(chatId, actorId);

@@ -5,6 +5,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { spawn } = require('node:child_process');
 const { createClient } = require('@supabase/supabase-js');
+const trendingManager = require('./bot/trending-manager');
 
 const app = express();
 app.set('trust proxy', 1);
@@ -63,6 +64,22 @@ if (process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_ADMIN_IDS) {
     telegramWebhookSecret
   ).catch(error => console.error('Telegram webhook setup failed:', error.message || error));
 }
+async function refreshHomepageTrendingIfEnabled() {
+  try {
+    const settings = await trendingManager.getSettings(supabase);
+    if (!settings.auto_enabled) return;
+    const result = await trendingManager.refreshTrending(supabase);
+    console.info('Homepage trending refreshed:', result);
+  } catch (error) {
+    console.warn('Homepage trending refresh failed:', error.message || error);
+  }
+}
+// Refresh public AniList metadata on startup and every six hours while enabled.
+const trendingStartupTimer = setTimeout(refreshHomepageTrendingIfEnabled, 45 * 1000);
+if (typeof trendingStartupTimer.unref === 'function') trendingStartupTimer.unref();
+const trendingInterval = setInterval(refreshHomepageTrendingIfEnabled, 6 * 60 * 60 * 1000);
+if (typeof trendingInterval.unref === 'function') trendingInterval.unref();
+
 app.use(session({
   secret: SESSION_SECRET,
   resave: false,
@@ -138,7 +155,35 @@ async function presentEpisode(row) {
 async function getAnimeRows() {
   const { data, error } = await supabase.from('anime_series').select('*').order('created_at', { ascending: false });
   if (error) throw error;
-  return data || [];
+  const rows = data || [];
+  const { data: settings, error: settingsError } = await supabase.from('anime_home_settings')
+    .select('auto_enabled').eq('id', 'home').maybeSingle();
+  if (settingsError) {
+    if (['42P01', 'PGRST205'].includes(settingsError.code)) {
+      console.warn('Homepage trending migration is not applied; using normal catalogue order.');
+      return rows;
+    }
+    throw settingsError;
+  }
+  if (!settings?.auto_enabled) return rows;
+  const { data: ranking, error: rankingError } = await supabase.from('anime_home_ranking')
+    .select('series_id,rank').order('rank', { ascending: true });
+  if (rankingError) {
+    if (['42P01', 'PGRST205'].includes(rankingError.code)) {
+      console.warn('Homepage trending ranking table is unavailable; using normal catalogue order.');
+      return rows;
+    }
+    throw rankingError;
+  }
+  const rankById = new Map((ranking || []).map(item => [item.series_id, Number(item.rank)]));
+  return rows.sort((a, b) => {
+    const ar = rankById.get(a.id);
+    const br = rankById.get(b.id);
+    if (ar != null && br != null) return ar - br;
+    if (ar != null) return -1;
+    if (br != null) return 1;
+    return new Date(b.created_at || 0) - new Date(a.created_at || 0);
+  });
 }
 async function getEpisodeRows(publishedOnly = false) {
   let query = supabase.from('episodes').select('*').order('created_at', { ascending: false });
