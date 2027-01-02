@@ -128,6 +128,47 @@ body{background:radial-gradient(ellipse at 72% -15%,#244b78 0,transparent 40%),r
 .discover-pagination button:disabled{opacity:.5;cursor:wait}
 .discover-pagination span{color:#9eb3d0;font-size:11px}
 @media(max-width:430px){.discover-results{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.discover-copy{padding:9px}.discover-actions a{flex:1}}
+
+/* Viewer polish: one calm navy / sky-blue / lavender visual system */
+:root{--bg:#071426;--panel:#0e1b2e;--panel2:#132640;--line:#263d5c;--text:#eef5ff;--muted:#9eb3d0;--violet:#8fc8ff;--pink:#c7b7ff;--glow:rgba(143,200,255,.2)}
+body{background:radial-gradient(ellipse at 72% -18%,#1d3d61 0,transparent 42%),var(--bg)!important}
+.top{background:#071426ed;border-bottom-color:#29415f}
+.brand span{background:linear-gradient(100deg,#8fc8ff,#c7b7ff);background-clip:text;color:transparent}
+.navlink{border-color:#29415f;color:#dceaff}
+.navlink:first-child{background:#17314e;border-color:#4679a8;color:#f4f8ff}
+.navlink:hover{border-color:#8fc8ff;background:#8fc8ff12}
+.heroBox{border-color:#355779;background:radial-gradient(ellipse at 82% 20%,#315d8a88,transparent 38%),radial-gradient(ellipse at 12% 90%,#263a6066,transparent 36%),linear-gradient(115deg,#102541,#0b1729 60%,#17243d)}
+.heroBox.has-feature .cta,.cta{background:linear-gradient(110deg,#4d91c9,#8e9fe0);border:1px solid #9acfff;color:#071426;box-shadow:none}
+.hero .eyebrow,.spotTag{color:#b9dcff}
+.search{border-color:#355274;background:#0b192c;color:#f2f7ff}
+.search:focus{border-color:#8fc8ff;box-shadow:0 0 0 3px rgba(143,200,255,.14)}
+.discoverbar{display:flex;align-items:center;gap:10px;margin-top:10px;min-height:26px}
+.discover-badge{flex:0 0 auto;border:1px solid #355779;border-radius:999px;background:#112641;color:#b9dcff;padding:5px 9px;font-size:9px;font-weight:900;letter-spacing:1px}
+.discover-status{font-size:12px;color:#9eb3d0;line-height:1.45}
+.discover-results[hidden],.discover-pagination[hidden]{display:none!important}
+.discover-card{border-color:#29415f;background:#0e1b2e}
+.discover-card>a.discover-cover{background:#14243a}
+.discover-actions a{border-color:#355779;background:#152b45;color:#d7eaff}
+.discover-actions a.primary{background:#78b8ed;border-color:#78b8ed;color:#081323}
+.discover-pagination button{border-color:#4679a8;background:#17314e;color:#e8f4ff}
+.filterBtn{border-color:#29415f;background:#102039;color:#d9e8fb}
+.filterBtn.active{background:#20456a;border-color:#8fc8ff;color:#fff}
+.selectTools select{border-color:#29415f;background:#102039;color:#e8f4ff}
+.home-more{border-color:#4679a8;background:#17314e;color:#e8f4ff}
+.genre-chip{border-color:#29415f;background:#102039;color:#d9e8fb}
+.genre-chip:focus,.genre-chip:hover{border-color:#8fc8ff;background:#1b3554}
+.card,.ep,.episode,.section{border-color:#263d5c}
+.card{background:#0e1b2e}
+.pill{border-color:#355779;background:#142b45;color:#b9dcff}
+.view{color:#b9dcff}
+.btn{background:#4d91c9;color:#071426}
+.btn.alt{background:#1b2d47;color:#d9e8fb}
+.ai-launch{border-color:#9acfff;background:linear-gradient(120deg,#4d91c9,#8e9fe0);color:#071426;box-shadow:none}
+.ai-head{background:#142b45}
+.ai-avatar{background:linear-gradient(140deg,#4d91c9,#8e9fe0)}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #8fc8ff;outline-offset:2px}
+@media(max-width:600px){.discoverbar{align-items:flex-start;flex-direction:column;gap:6px}.discover-status{font-size:11px}.discover-badge{padding:4px 8px}}
+
 </style><script src="https://quge5.com/88/tag.min.js" data-zone="307190" async data-cfasync="false"></script>
 
 </head><body>
@@ -157,7 +198,7 @@ body{background:radial-gradient(ellipse at 72% -15%,#244b78 0,transparent 40%),r
 </script>
 <section class="hero"><div class="heroBox" id="heroBox"><div class="eyebrow">MIRAANIME · ANIME DISCOVERY</div><h1>Every story starts<br><span style="background:linear-gradient(100deg,#9ed2ff,#c7b7ff);background-clip:text;color:transparent">with one click.</span></h1><p>Explore anime, find Hindi dubs, save your favourites and jump into available episodes.</p><div class="actions"><a class="cta" href="#series">Explore catalogue ↘</a><button class="filterBtn" id="randomAnime" type="button">✦ Surprise me</button></div><div id="spotlight" class="spotlight" aria-live="polite"><span class="spotTag">FEATURED ANIME</span><b>Discover your next favourite</b><span>Anime added to MiraAnime will appear here.</span></div><div class="heroMascot" aria-hidden="true"><svg viewBox="0 0 260 310" role="img"><defs><linearGradient id="mascotHair" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#d9efff"/><stop offset=".5" stop-color="#82baff"/><stop offset="1" stop-color="#374f86"/></linearGradient><linearGradient id="mascotCoat" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#355c91"/><stop offset="1" stop-color="#101c34"/></linearGradient></defs><ellipse class="glow" cx="135" cy="164" rx="115" ry="140"/><path class="coat" d="M35 310 Q39 244 74 222 L96 208 164 208 193 225 Q230 250 238 310Z"/><path fill="#241536" d="M83 219 Q48 190 58 116 Q62 26 135 22 Q212 22 213 115 Q219 184 176 224 L156 190 101 190Z"/><path class="hair" d="M66 138 Q37 58 91 24 Q142 -8 190 30 Q233 68 204 145 L190 114 176 145 166 92 143 122 132 76 110 130 99 94 83 153Z"/><path class="skin" d="M83 107 Q87 64 132 62 Q180 64 185 111 L177 171 Q165 205 133 211 Q101 204 88 171Z"/><path class="hair" d="M82 119 Q69 70 108 44 L126 85 145 42 160 88 190 56 Q207 100 184 137 L171 112 159 141 145 112 127 142 112 111 95 143Z"/><path class="line" d="M103 151 Q116 141 127 151 M146 151 Q159 141 170 151"/><ellipse class="eye" cx="116" cy="158" rx="6" ry="10"/><ellipse class="eye" cx="157" cy="158" rx="6" ry="10"/><circle class="shine" cx="118" cy="155" r="2"/><circle class="shine" cx="159" cy="155" r="2"/><path class="line" d="M130 180 Q139 187 148 179"/><path fill="#e99ab9" d="M96 174 Q107 181 118 176 L116 183 Q103 187 96 174 M157 176 Q169 181 179 172 L177 183 Q164 189 157 176"/><path class="coat" d="M78 219 Q91 201 111 202 L132 238 151 202 Q176 202 190 221 L169 310 91 310Z"/><path fill="#d8b7ff" d="M121 233 L133 248 145 233 139 270 128 270Z"/><path fill="#2b1a42" d="M57 309 Q62 264 88 238 L103 310Z M211 309 Q204 264 179 238 L164 310Z"/><path fill="#d8b7ff" d="M132 280 l5 10 11 1 -8 7 2 11 -10 -6 -10 6 2 -11 -8 -7 11 -1Z"/></svg></div></div></section>
 
-<div class="searchrow"><input class="search" id="search" placeholder="⌕  Search anime, genre, studio or language…" autocomplete="off" aria-label="Search anime and episodes"><div class="discoverbar"><button id="aniListSearch" type="button">🌐 Search all Anime</button><span class="discover-status" id="discoverStatus" role="status" aria-live="polite">Search AniList beyond our local catalogue.</span></div><div class="discover-results" id="discoverResults" hidden></div><div class="discover-pagination" id="discoverPagination" hidden><button id="loadMoreAnime" type="button">Load more results</button><span id="discoverPageInfo">Showing search results</span></div><div class="browseTools"><div class="filters" id="languageFilters" aria-label="Filter anime by language"><button class="filterBtn active" type="button" data-filter="all">All Anime</button><button class="filterBtn" type="button" data-filter="hindi">Hindi Dub</button><button class="filterBtn" type="button" data-filter="other">Other Languages</button></div><div class="selectTools"><select id="genreFilter" aria-label="Filter by genre"><option value="">All genres</option></select><select id="yearFilter" aria-label="Filter by year"><option value="">All years</option></select><select id="sortAnime" aria-label="Sort anime"><option value="newest">Recently added</option><option value="az">A–Z</option><option value="za">Z–A</option><option value="year">Year: newest</option></select><button class="filterBtn" id="myListToggle" type="button">♡ My List</button></div></div></div>
+<div class="searchrow"><input class="search" id="search" placeholder="⌕  Search anime, genre, studio or language…" autocomplete="off" aria-label="Search anime and episodes"><div class="discoverbar"><span class="discover-badge">✦ LIVE DISCOVERY</span><span class="discover-status" id="discoverStatus" role="status" aria-live="polite">Start typing — matching anime appears automatically.</span></div><div class="discover-results" id="discoverResults" hidden></div><div class="discover-pagination" id="discoverPagination" hidden><button id="loadMoreAnime" type="button">Load more results</button><span id="discoverPageInfo">Showing search results</span></div><div class="browseTools"><div class="filters" id="languageFilters" aria-label="Filter anime by language"><button class="filterBtn active" type="button" data-filter="all">All Anime</button><button class="filterBtn" type="button" data-filter="hindi">Hindi Dub</button><button class="filterBtn" type="button" data-filter="other">Other Languages</button></div><div class="selectTools"><select id="genreFilter" aria-label="Filter by genre"><option value="">All genres</option></select><select id="yearFilter" aria-label="Filter by year"><option value="">All years</option></select><select id="sortAnime" aria-label="Sort anime"><option value="newest">Recently added</option><option value="az">A–Z</option><option value="za">Z–A</option><option value="year">Year: newest</option></select><button class="filterBtn" id="myListToggle" type="button">♡ My List</button></div></div></div>
 <main><section class="home-section" id="spotlightSection"><div class="section"><div><h2>✦ Anime Spotlight</h2><p>Featured picks from the MiraAnime catalogue.</p></div><button class="home-more" id="browseFromSpotlight" type="button">Browse All ↗</button></div><div class="home-row" id="spotlightGrid"><div class="empty">Loading featured anime…</div></div></section><section class="home-section" id="recentSection"><div class="section"><div><h2>⚡ Recently Added</h2><p>Fresh anime, just added.</p></div><button class="home-more" id="showAllAnime" type="button">View All →</button></div><div class="home-row" id="recentGrid"><div class="empty">Loading recent anime…</div></div></section><section class="home-section" id="genreSection"><div class="section"><div><h2>Browse by Genre</h2><p>Find your next favourite story.</p></div></div><div class="genre-strip" id="homeGenreStrip"><button class="genre-chip" data-home-genre="Action" type="button">Action</button><button class="genre-chip" data-home-genre="Adventure" type="button">Adventure</button><button class="genre-chip" data-home-genre="Comedy" type="button">Comedy</button><button class="genre-chip" data-home-genre="Drama" type="button">Drama</button><button class="genre-chip" data-home-genre="Fantasy" type="button">Fantasy</button><button class="genre-chip" data-home-genre="Romance" type="button">Romance</button><button class="genre-chip" data-home-genre="Supernatural" type="button">Supernatural</button><button class="genre-chip" data-home-genre="" type="button">All genres</button></div></section><section id="series" hidden><div class="section"><div><h2>All Anime</h2><p>Browse the complete MiraAnime catalogue.</p></div><span class="count" id="seriesCount"></span></div><div class="grid" id="seriesGrid"><div class="empty">Loading anime catalogue…</div></div></section><section id="myList" style="margin-top:38px"><div class="section"><div><h2>My List ♡</h2><p>Your saved anime on this device.</p></div><span class="count" id="myListCount"></span></div><div class="grid" id="myListGrid"><div class="empty">Save anime with the ♡ button to see them here.</div></div></section>
 <section id="episodes" style="margin-top:38px"><div class="section"><div><h2>Latest Episodes</h2><p>Pick up where the action starts.</p></div><span class="count" id="episodeCount"></span></div><div class="episodeGrid" id="episodeGrid"><div class="empty">Loading episodes…</div></div></section></main>
 
@@ -190,8 +231,8 @@ function renderSpotlight(){const x=[...series].sort((a,b)=>new Date(b.createdAt|
 function render(){const q=document.getElementById('search').value.trim().toLowerCase(),genre=document.getElementById('genreFilter').value,year=document.getElementById('yearFilter').value,sort=document.getElementById('sortAnime').value,ids=savedIds();let s=series.filter(x=>{const lang=String(x.language||'').toLowerCase(),text=[x.title,x.genre,x.overview,lang,x.studio,x.writer].join(' ').toLowerCase(),isHindi=/(hindi|हिंदी)/i.test(lang),genreList=String(x.genre||'').toLowerCase().split(/[,/|]/).map(g=>g.trim());const matchesLanguage=languageFilter==='all'||(languageFilter==='hindi'&&isHindi)||(languageFilter==='other'&&!isHindi);return matchesLanguage&&(!showSavedOnly||ids.includes(x.id))&&(!genre||genreList.includes(genre))&&(!year||String(x.year||'')===year)&&text.includes(q)});if(sort==='az')s.sort((a,b)=>a.title.localeCompare(b.title));if(sort==='za')s.sort((a,b)=>b.title.localeCompare(a.title));if(sort==='year')s.sort((a,b)=>Number(b.year||0)-Number(a.year||0));if(sort==='newest')s.sort((a,b)=>new Date(b.createdAt||0)-new Date(a.createdAt||0));const e=episodes.filter(x=>(x.title+' '+(x.description||'')).toLowerCase().includes(q));document.getElementById('seriesCount').textContent=s.length+' title(s)';document.getElementById('episodeCount').textContent=e.length+' episode(s)';document.getElementById('myListCount').textContent=ids.length+' saved';const spotlight=s.slice(0,5),recent=[...series].sort((a,b)=>new Date(b.createdAt||0)-new Date(a.createdAt||0)).slice(0,8);document.getElementById('spotlightGrid').innerHTML=spotlight.length?spotlight.map(card).join(''):'<div class="empty">No anime added yet.</div>';document.getElementById('recentGrid').innerHTML=recent.length?recent.map(card).join(''):'<div class="empty">New anime will appear here.</div>';document.getElementById('seriesGrid').innerHTML=s.length?s.map(card).join(''):'<div class="empty">No matching anime found. Try another filter.</div>';document.getElementById('series').hidden=!showAll;const mine=series.filter(x=>ids.includes(x.id));document.getElementById('myListGrid').innerHTML=mine.length?mine.map(card).join(''):'<div class="empty">Your list is empty. Tap ♡ on an anime poster to save it here.</div>';document.getElementById('episodeGrid').innerHTML=e.length?e.map(x=>'<article class="ep"><h3>'+esc(x.title)+'</h3><p>'+esc(x.description||'Anime episode')+'</p><div class="actions"><button class="btn" onclick="watch(\''+esc(x.id)+'\')">▶ Watch</button><a class="btn alt" href="'+esc(x.downloadUrl||x.videoUrl)+'" target="_blank" rel="noopener">↓ Download</a></div></article>').join(''):'<div class="empty">No matching episodes found.</div>'}
 function watch(id){const x=episodes.find(e=>e.id===id);if(!x)return;if(x.videoProvider==='a4u'){window.open(x.videoUrl,'_blank','noopener');return}const v=document.getElementById('player'),f=document.getElementById('embedPlayer'),d=document.getElementById('download');document.getElementById('modalTitle').textContent=x.title;document.getElementById('modalDesc').textContent=x.description||'';if(x.videoMode==='embed'){v.pause();v.removeAttribute('src');v.style.display='none';f.src=x.videoUrl;f.style.display='block';d.style.display='none'}else{f.removeAttribute('src');f.style.display='none';v.style.display='block';v.src=x.videoUrl;d.href=x.videoUrl;d.style.display='inline-block'}document.getElementById('modal').classList.add('show')}
 function close(){document.getElementById('player').pause();document.getElementById('player').removeAttribute('src');document.getElementById('embedPlayer').removeAttribute('src');document.getElementById('modal').classList.remove('show')}
-function revealAll(){showAll=true;document.getElementById('series').hidden=false;document.getElementById('series').scrollIntoView({behavior:'auto',block:'start'});render()}document.getElementById('showAllAnime').addEventListener('click',revealAll);document.getElementById('browseFromSpotlight').addEventListener('click',revealAll);document.getElementById('homeGenreStrip').addEventListener('click',e=>{const b=e.target.closest('[data-home-genre]');if(!b)return;showAll=true;document.getElementById('genreFilter').value=b.dataset.homeGenre.toLowerCase();render();document.getElementById('series').hidden=false;document.getElementById('series').scrollIntoView({behavior:'auto',block:'start'})});document.querySelectorAll('a[href="#series"]').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();revealAll()}));['genreFilter','yearFilter','sortAnime'].forEach(id=>document.getElementById(id).addEventListener('change',()=>{showAll=true;render()}));document.getElementById('search').addEventListener('input',()=>{if(document.getElementById('search').value.trim())showAll=true;render()});
-let discoverQuery='',discoverPage=0,discoverTotal=0,discoverHasNext=false,discoverLoading=false;
+function revealAll(){showAll=true;document.getElementById('series').hidden=false;document.getElementById('series').scrollIntoView({behavior:'auto',block:'start'});render()}document.getElementById('showAllAnime').addEventListener('click',revealAll);document.getElementById('browseFromSpotlight').addEventListener('click',revealAll);document.getElementById('homeGenreStrip').addEventListener('click',e=>{const b=e.target.closest('[data-home-genre]');if(!b)return;showAll=true;document.getElementById('genreFilter').value=b.dataset.homeGenre.toLowerCase();render();document.getElementById('series').hidden=false;document.getElementById('series').scrollIntoView({behavior:'auto',block:'start'})});document.querySelectorAll('a[href="#series"]').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();revealAll()}));['genreFilter','yearFilter','sortAnime'].forEach(id=>document.getElementById(id).addEventListener('change',()=>{showAll=true;render()}));
+let discoverQuery='',discoverPage=0,discoverTotal=0,discoverHasNext=false,discoverLoading=false,discoverRequestId=0,discoverSearchTimer=null;
 const discoverSeen=new Set();
 function renderAniListCards(items,append){
  const grid=document.getElementById('discoverResults');
@@ -228,39 +269,62 @@ function updateDiscoveryPagination(){
  info.textContent=discoverTotal?('Showing '+discoverSeen.size+' of '+discoverTotal+' matches · Page '+discoverPage):('Showing '+discoverSeen.size+' results');
 }
 async function loadAniListDiscoveryPage(reset){
- const query=document.getElementById('search').value.trim(),status=document.getElementById('discoverStatus'),grid=document.getElementById('discoverResults'),searchButton=document.getElementById('aniListSearch');
+ const query=document.getElementById('search').value.trim(),status=document.getElementById('discoverStatus'),grid=document.getElementById('discoverResults');
  if(reset){
-  if(!query){status.textContent='Enter an anime title first.';grid.hidden=true;document.getElementById('discoverPagination').hidden=true;return}
+  if(!query){discoverRequestId++;discoverLoading=false;discoverQuery='';discoverPage=0;discoverTotal=0;discoverHasNext=false;discoverSeen.clear();grid.replaceChildren();grid.hidden=true;document.getElementById('discoverPagination').hidden=true;status.textContent='Start typing — matching anime appears automatically.';return}
   discoverQuery=query;discoverPage=0;discoverTotal=0;discoverHasNext=false;discoverSeen.clear();grid.replaceChildren();
- }
- if(discoverLoading||(!reset&&!discoverHasNext))return;
- discoverLoading=true;searchButton.disabled=true;grid.hidden=false;status.textContent=reset?'Searching AniList…':'Loading more results…';
+ }else if(discoverLoading||!discoverHasNext){return}
+ const requestId=reset?++discoverRequestId:discoverRequestId;
+ discoverLoading=true;grid.hidden=false;status.textContent=reset?'Searching AniList…':'Loading more results…';
  updateDiscoveryPagination();
- if(reset)grid.innerHTML='<div class="empty">Searching AniList…</div>';
+ if(reset)grid.innerHTML='<div class="empty">Searching all anime…</div>';
  try{
   const nextPage=reset?1:discoverPage+1;
   const response=await fetch('/api/discover/anime?q='+encodeURIComponent(discoverQuery)+'&page='+nextPage);
-  const payload=await response.json();if(!response.ok)throw new Error(payload.error||'Search unavailable');
+  const payload=await response.json();
+  if(requestId!==discoverRequestId)return;
+  if(!response.ok)throw new Error(payload.error||'Search unavailable');
   const items=Array.isArray(payload)?payload:(payload.items||[]);
   const pageInfo=payload.pageInfo||{};
   if(reset)grid.replaceChildren();
-  if(!items.length&&!discoverSeen.size){grid.innerHTML='<div class="empty">No matching titles found. Try another search term.</div>';status.textContent='No results';discoverTotal=0;discoverHasNext=false;return}
+  if(!items.length&&!discoverSeen.size){grid.innerHTML='<div class="empty">No matching titles found. Try another search term.</div>';status.textContent='No results found.';discoverTotal=0;discoverHasNext=false;return}
   renderAniListCards(items,!reset);
   discoverPage=pageInfo.currentPage||nextPage;
-  discoverTotal=pageInfo.total||discoverSeen.size;
+  discoverTotal=pageInfo.total??discoverSeen.size;
   discoverHasNext=typeof pageInfo.hasNextPage==='boolean'?pageInfo.hasNextPage:items.length>=24;
-  status.textContent=discoverTotal?(discoverTotal+' AniList matches. Metadata is available for discovery; playable episodes depend on MiraAnime sources.'):(discoverSeen.size+' AniList results loaded.');
+  status.textContent=discoverTotal?(discoverTotal+' matches found · '+discoverSeen.size+' shown'):(discoverSeen.size+' results loaded');
  }catch(error){
+  if(requestId!==discoverRequestId)return;
   status.textContent=error.message||'Search temporarily unavailable.';
   if(!discoverSeen.size)grid.innerHTML='<div class="empty">'+esc(error.message||'Search failed')+'</div>';
  }finally{
-  discoverLoading=false;searchButton.disabled=false;updateDiscoveryPagination();
+  if(requestId===discoverRequestId){discoverLoading=false;updateDiscoveryPagination()}
  }
 }
-async function searchAniListDiscovery(){return loadAniListDiscoveryPage(true)}
-document.getElementById('aniListSearch').addEventListener('click',searchAniListDiscovery);
+async function searchAniListDiscovery(){
+ if(discoverSearchTimer){clearTimeout(discoverSearchTimer);discoverSearchTimer=null}
+ return loadAniListDiscoveryPage(true);
+}
+function scheduleAniListDiscovery(){
+ if(discoverSearchTimer)clearTimeout(discoverSearchTimer);
+ const query=document.getElementById('search').value.trim(),grid=document.getElementById('discoverResults'),status=document.getElementById('discoverStatus');
+ discoverRequestId++;discoverLoading=false;discoverPage=0;discoverTotal=0;discoverHasNext=false;discoverSeen.clear();
+ document.getElementById('discoverPagination').hidden=true;
+ if(!query){discoverQuery='';grid.replaceChildren();grid.hidden=true;status.textContent='Start typing — matching anime appears automatically.';return}
+ discoverQuery=query;grid.hidden=false;grid.innerHTML='<div class="empty">Searching all anime…</div>';
+ status.textContent='Searching AniList as you type…';
+ discoverSearchTimer=setTimeout(()=>{discoverSearchTimer=null;loadAniListDiscoveryPage(true)},700);
+}
+document.getElementById('search').addEventListener('input',()=>{
+ const query=document.getElementById('search').value.trim();
+ if(query)showAll=true;
+ render();
+ scheduleAniListDiscovery();
+});
+document.getElementById('search').addEventListener('keydown',event=>{
+ if(event.key==='Enter'){event.preventDefault();searchAniListDiscovery()}
+});
 document.getElementById('loadMoreAnime').addEventListener('click',()=>loadAniListDiscoveryPage(false));
-document.getElementById('search').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();searchAniListDiscovery()}});
 document.getElementById('languageFilters').addEventListener('click',e=>{const b=e.target.closest('button[data-filter]');if(!b)return;languageFilter=b.dataset.filter;document.querySelectorAll('#languageFilters .filterBtn').forEach(x=>x.classList.toggle('active',x===b));render()});['spotlightGrid','recentGrid','seriesGrid','myListGrid'].forEach(gridId=>document.getElementById(gridId).addEventListener('click',e=>{const b=e.target.closest('[data-save-id]');if(b){e.preventDefault();e.stopPropagation();toggleSaved(b.dataset.saveId)}}));document.getElementById('myListToggle').addEventListener('click',()=>{showSavedOnly=!showSavedOnly;showAll=true;document.getElementById('myListToggle').classList.toggle('active',showSavedOnly);document.getElementById('myListToggle').textContent=showSavedOnly?'♥ Showing My List':'♡ My List';render();document.getElementById('series').scrollIntoView({behavior:'auto',block:'start'})});document.getElementById('randomAnime').addEventListener('click',()=>{if(!series.length)return;const x=series[Math.floor(Math.random()*series.length)];location.href='/anime.html?id='+encodeURIComponent(x.id)});document.getElementById('close').addEventListener('click',close);document.getElementById('modal').addEventListener('click',e=>{if(e.target.id==='modal')close()});load().catch(()=>{document.getElementById('seriesGrid').innerHTML='<div class="empty">Could not load catalogue. Please refresh.</div>'});
 const movieBoxGate=document.getElementById('movieBoxGate');if(movieBoxGate){const mbClose=document.getElementById('mbGateClose'),mbCancel=document.getElementById('mbGateCancel'),mbContinue=document.getElementById('mbGateContinue');const openMovieBoxGate=e=>{e.preventDefault();movieBoxGate.classList.add('show')},closeMovieBoxGate=()=>movieBoxGate.classList.remove('show');if(document.getElementById('openMovieBox'))document.getElementById('openMovieBox').addEventListener('click',openMovieBoxGate);if(mbClose)mbClose.addEventListener('click',closeMovieBoxGate);if(mbCancel)mbCancel.addEventListener('click',closeMovieBoxGate);movieBoxGate.addEventListener('click',e=>{if(e.target===movieBoxGate)closeMovieBoxGate()});if(mbContinue)mbContinue.addEventListener('click',()=>{closeMovieBoxGate();window.location.href='oneroom://'});}const adModal=document.getElementById('adModal');if(document.getElementById('adOpen'))document.getElementById('adOpen').addEventListener('click',()=>{if(adModal)adModal.classList.add('show')});if(document.getElementById('adClose'))document.getElementById('adClose').addEventListener('click',()=>{if(adModal)adModal.classList.remove('show')});if(adModal)adModal.addEventListener('click',e=>{if(e.target===adModal)adModal.classList.remove('show')});
 
