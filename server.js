@@ -25,6 +25,9 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
 });
 const uploaderDb = supabase;
 
+const anilistMetadata = require('./bot/providers/anilist-metadata');
+const discoveryRate = new Map();
+
 app.use(express.json({ limit: '2mb' }));
 
 // Telegram webhook: avoids a permanent getUpdates polling process on Render Free.
@@ -198,6 +201,28 @@ app.get('/api/anime', async (_req, res, next) => {
   try { res.json(await Promise.all((await getAnimeRows()).map(presentAnime))); }
   catch (e) { next(e); }
 });
+app.get('/api/discover/anime', async (req, res, next) => {
+  try {
+    const query = String(req.query.q || '').trim().slice(0, 100);
+    if (!query) return res.status(400).json({ error: 'Search title is required.' });
+    const now = Date.now();
+    const key = String(req.ip || req.socket?.remoteAddress || 'unknown');
+    let state = discoveryRate.get(key);
+    if (!state || now - state.startedAt >= 60_000) {
+      state = { startedAt: now, count: 0 };
+      discoveryRate.set(key, state);
+    }
+    state.count += 1;
+    if (state.count > 12) return res.status(429).json({ error: 'Too many searches. Please wait a minute.' });
+    if (discoveryRate.size > 2000) {
+      for (const [ip, item] of discoveryRate) if (now - item.startedAt >= 60_000) discoveryRate.delete(ip);
+    }
+    const matches = await anilistMetadata.searchAnime(query);
+    res.set('Cache-Control', 'public, max-age=180');
+    res.json(matches.slice(0, 5));
+  } catch (error) { next(error); }
+});
+
 app.get('/api/anime/:id', async (req, res, next) => {
   try {
     const { data, error } = await supabase.from('anime_series').select('*').eq('id', req.params.id).maybeSingle();
