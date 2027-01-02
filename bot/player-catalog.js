@@ -13,12 +13,12 @@ function listPlayers() {
 function formatPlayerStatus() {
   const lines = PLAYERS.map(player => {
     const state = player.status === 'available' ? 'AVAILABLE' : 'WAITING FOR APK REVIEW';
-    return '• ' + player.name + ' — ' + player.role + ' [' + state + ']\\n' + player.detail;
+    return '• ' + player.name + ' — ' + player.role + ' [' + state + ']\n' + player.detail;
   });
   return ['MiraAnime Player Manager', '', ...lines, '',
     'Evox will only be enabled after its APK components are inspected. Android-only playback code cannot be dropped directly into a website; compatible features can be rebuilt for web where permitted.',
     'This screen is a status view only. It does not claim that Evox is installed or active.'
-  ].join('\\n');
+  ].join('\n');
 }
 
 module.exports = { listPlayers, formatPlayerStatus };
