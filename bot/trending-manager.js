@@ -39,7 +39,7 @@ function buildExactRanking(seriesRows, mediaRows, limit = 30) {
       rank: ranked.length + 1,
       trending: Number.isFinite(Number(media.trending)) ? Number(media.trending) : 0,
       popularity: Number.isFinite(Number(media.popularity)) ? Number(media.popularity) : 0,
-      average_score: Number.isFinite(Number(media.averageScore)) ? Number(media.averageScore) : null,
+      average_score: media.averageScore == null ? null : (Number.isFinite(Number(media.averageScore)) ? Number(media.averageScore) : null),
       updated_at: new Date().toISOString()
     });
     if (ranked.length >= limit) break;
