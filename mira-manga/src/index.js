@@ -87,6 +87,41 @@ async function adminLogin(request,env) {
   return json({ok:true},200,{"set-cookie":"mira_admin="+encodeURIComponent(token)+"; Path=/api/admin; HttpOnly; Secure; SameSite=Strict; Max-Age=21600"});
 }
 
+const MANGA_SEARCH_QUERY = `query ($search: String) {
+  Page(page: 1, perPage: 24) {
+    media(search: $search, type: MANGA, isAdult: false, sort: SEARCH_MATCH) {
+      id title { english romaji native } description(asHtml: false)
+      coverImage { extraLarge large } bannerImage format status chapters volumes averageScore
+      startDate { year } genres staff(sort: RELEVANCE, perPage: 8) { edges { role node { name { full } } } } siteUrl
+    }
+  }
+}`;
+const MANGA_DETAIL_QUERY = `query ($id: Int) {
+  Media(id: $id, type: MANGA, isAdult: false) {
+    id title { english romaji native } description(asHtml: false)
+    coverImage { extraLarge large } bannerImage format status chapters volumes averageScore
+    startDate { year } genres staff(sort: RELEVANCE, perPage: 8) { edges { role node { name { full } } } } siteUrl
+  }
+}`;
+function mapAniListManga(item) {
+  if (!item || !Number.isSafeInteger(Number(item.id)) || Number(item.id) < 1) throw new Error("Invalid manga metadata record.");
+  const title=item.title?.english||item.title?.romaji||item.title?.native||"Untitled";
+  const author=(item.staff?.edges||[]).filter(edge=>/story|art|author|writer|original creator/i.test(edge.role||"")).map(edge=>edge.node?.name?.full).filter(Boolean).slice(0,4).join(", ");
+  return {anilistId:Number(item.id),title:clean(title,160),alternateTitles:[item.title?.english,item.title?.romaji,item.title?.native].filter(Boolean),
+    description:clean(String(item.description||"").replace(/<[^>]*>/g," ").replace(/\s+/g," "),3000),
+    coverUrl:[item.coverImage?.extraLarge,item.coverImage?.large].find(x=>typeof x==="string"&&x.startsWith("https://"))||"",
+    bannerUrl:typeof item.bannerImage==="string"&&item.bannerImage.startsWith("https://")?item.bannerImage:"",
+    format:clean(item.format||"",40),status:clean(item.status||"",40),chapters:item.chapters==null?null:Number(item.chapters),
+    volumes:item.volumes==null?null:Number(item.volumes),score:item.averageScore==null?null:Number(item.averageScore),
+    year:item.startDate?.year?Number(item.startDate.year):null,genres:(item.genres||[]).map(x=>clean(x,40)).filter(Boolean).slice(0,12),
+    author,siteUrl:typeof item.siteUrl==="string"&&item.siteUrl.startsWith("https://")?item.siteUrl:""};
+}
+async function requestAniListManga(query,variables){
+  const response=await fetch("https://graphql.anilist.co",{method:"POST",headers:{"content-type":"application/json",accept:"application/json"},body:JSON.stringify({query,variables})});
+  if(!response.ok)throw new Error("Manga metadata provider returned HTTP "+response.status+".");
+  const payload=await response.json();if(payload.errors?.length)throw new Error("Manga metadata provider returned an error.");return payload.data;
+}
+
 async function handleApi(request,env) {
   const url=new URL(request.url), path=url.pathname, method=request.method;
   if(path==="/api/health"&&method==="GET")return json({ok:true,service:"MiraManga API"});
@@ -186,6 +221,16 @@ async function handleApi(request,env) {
     return json({error:"Admin endpoint not found."},404);
   }
 
+  if(path==="/api/discover/manga"&&method==="GET"){
+    const q=clean(url.searchParams.get("q"),100);if(!q)return json({error:"Enter a manga title first."},400);
+    try{const data=await requestAniListManga(MANGA_SEARCH_QUERY,{search:q});return json((data?.Page?.media||[]).map(mapAniListManga),200,{"cache-control":"public, max-age=300"});}
+    catch(error){return json({error:"Manga discovery is temporarily unavailable."},502);}
+  }
+  const discoveredManga=path.match(/^\/api\/discover\/manga\/(\d+)$/);
+  if(discoveredManga&&method==="GET"){
+    try{const data=await requestAniListManga(MANGA_DETAIL_QUERY,{id:Number(discoveredManga[1])});if(!data?.Media)return json({error:"Manga not found in metadata catalogue."},404);return json(mapAniListManga(data.Media),200,{"cache-control":"public, max-age=3600"});}
+    catch(error){return json({error:"Manga details are temporarily unavailable."},502);}
+  }
   if(path==="/api/manga"&&method==="GET"){
     const q=clean(url.searchParams.get("q"),100);
     const result=await env.DB.prepare("SELECT id,slug,title,description,author,genres,cover_url,updated_at,(SELECT COUNT(*) FROM chapters c WHERE c.manga_id=manga.id AND c.published=1) AS chapter_count FROM manga WHERE status='published' AND (?='' OR title LIKE '%'||?||'%' OR author LIKE '%'||?||'%' OR genres LIKE '%'||?||'%') ORDER BY updated_at DESC LIMIT 100")
