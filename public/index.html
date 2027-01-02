@@ -188,9 +188,9 @@ async function searchAniListDiscovery(){
    const poster=item.poster?'<img loading="lazy" src="'+esc(item.poster)+'" alt="">':'<div class="poster"><span class="fallback">✦</span></div>';
    const action=local?'<a href="/anime.html?id='+encodeURIComponent(local.id)+'">▶ Watch on MiraAnime</a>':'<span class="unavailable">No playable episodes linked yet</span>';
    const details='<a href="/anime.html?anilistId='+encodeURIComponent(item.anilistId)+'">View full details ↗</a>';
-   return '<article class="discover-card">'+poster+'<div class="discover-copy"><b>'+esc(item.title)+'</b><small>'+esc([item.year,item.format,item.episodeCount?item.episodeCount+' episodes':''].filter(Boolean).join(' · ')||'Anime')+'</small>'+details+action+'</div></article>';
+   return '<article class="discover-card">'+poster+'<div class="discover-copy"><b>'+esc(item.title)+'</b><small>'+esc([item.year,item.format,item.episodeCount?item.episodeCount+' episodes listed':''].filter(Boolean).join(' · ')||'Anime')+'</small>'+details+action+'</div></article>';
   }).join('');
-  status.textContent=data.length+' AniList result(s). Playback opens only when a matching published MiraAnime title is available.';
+  status.textContent=data.length+' AniList result(s). Open Details for metadata; playback is available only for episodes linked to MiraAnime.';
  }catch(error){grid.innerHTML='<div class="empty">'+esc(error.message||'Search failed')+'</div>';status.textContent='Search temporarily unavailable.'}
  finally{button.disabled=false}
 }
