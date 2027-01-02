@@ -219,7 +219,7 @@ app.get('/api/discover/anime', async (req, res, next) => {
     }
     const matches = await anilistMetadata.searchAnime(query);
     res.set('Cache-Control', 'public, max-age=180');
-    res.json(matches.slice(0, 5));
+    res.json(matches.slice(0, 24));
   } catch (error) { next(error); }
 });
 
@@ -888,14 +888,14 @@ app.post('/api/ai-guide', async (req, res) => {
     const ip = req.ip || req.socket.remoteAddress || 'unknown';
     const now = Date.now();
     const recent = (aiGuideRequests.get(ip) || []).filter(t => now - t < 60_000);
-    if (recent.length >= 20) return res.status(429).json({ error: 'একটু অপেক্ষা করে আবার চেষ্টা করো।' });
+    if (recent.length >= 20) return res.status(429).json({ error: 'Please wait a moment and try again.' });
     recent.push(now);
     aiGuideRequests.set(ip, recent);
 
     const rawMessages = Array.isArray(req.body?.messages) ? req.body.messages.slice(-8) : [];
     const last = [...rawMessages].reverse().find(m => m && m.role === 'user' && typeof m.content === 'string');
     const question = String(last?.content || '').trim().slice(0, 800);
-    if (!question) return res.status(400).json({ error: 'আগে একটি প্রশ্ন লেখো।' });
+    if (!question) return res.status(400).json({ error: 'Please enter a question first.' });
 
     const [animeResult, episodeResult] = await Promise.all([
       supabase.from('anime_series').select('id,title,genre,year,overview,studio').order('created_at', { ascending: false }).limit(100),
@@ -905,7 +905,7 @@ app.post('/api/ai-guide', async (req, res) => {
     const animeRows = animeResult.data || [];
     const episodeRows = episodeResult.error ? [] : (episodeResult.data || []);
     const q = question.toLowerCase();
-    const bangla = /[\\u0980-\\u09FF]/.test(question) || /ki |kivabe|kothay|dao|bolo|ache|ase|khuj|dekhbo|parbo/i.test(question);
+    const bangla = false;
     const counts = new Map();
     for (const ep of episodeRows) if (ep.series_id) counts.set(ep.series_id, (counts.get(ep.series_id) || 0) + 1);
     const terms = q.split(/[^a-z0-9\\u0980-\\u09ff]+/i).filter(t => t.length > 2);
@@ -937,7 +937,7 @@ app.post('/api/ai-guide', async (req, res) => {
     res.json({ reply, mode: 'free-guide' });
   } catch (error) {
     console.error('AI Guide error:', error.message || error);
-    res.status(500).json({ error: 'এখন উত্তর দেওয়া যাচ্ছে না। একটু পরে চেষ্টা করো।' });
+    res.status(500).json({ error: 'I cannot respond right now. Please try again later.' });
   }
 });
 
