@@ -223,6 +223,14 @@ app.get('/api/discover/anime', async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
+app.get('/api/discover/anime/:id', async (req, res, next) => {
+  try {
+    const item = await anilistMetadata.getAnimeDetails(req.params.id);
+    res.set('Cache-Control', 'public, max-age=3600');
+    res.json(item);
+  } catch (error) { next(error); }
+});
+
 app.get('/api/anime/:id', async (req, res, next) => {
   try {
     const { data, error } = await supabase.from('anime_series').select('*').eq('id', req.params.id).maybeSingle();
