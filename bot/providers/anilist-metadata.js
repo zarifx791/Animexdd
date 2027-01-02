@@ -2,8 +2,9 @@
 
 const ANILIST_API = 'https://graphql.anilist.co';
 
-const SEARCH_QUERY = `query ($search: String) {
-  Page(page: 1, perPage: 24) {
+const SEARCH_QUERY = `query ($search: String, $page: Int!, $perPage: Int!) {
+  Page(page: $page, perPage: $perPage) {
+    pageInfo { currentPage lastPage hasNextPage total perPage }
     media(search: $search, type: ANIME, isAdult: false, sort: SEARCH_MATCH) {
       id
       title { english romaji native }
@@ -104,11 +105,32 @@ async function requestAniList(query, variables, fetchImpl = fetch) {
   return payload.data;
 }
 
-async function searchAnime(title, fetchImpl = fetch) {
+async function searchAnimePage(title, page = 1, fetchImpl = fetch) {
   const search = cleanText(title, 100);
-  if (!search) throw new Error('Anime title is required. Usage: /findanime Anime Name');
-  const data = await requestAniList(SEARCH_QUERY, { search }, fetchImpl);
-  return (data?.Page?.media || []).map(mapAnime);
+  if (!search) throw new Error('Anime title is required.');
+  const currentPage = Number(page);
+  if (!Number.isSafeInteger(currentPage) || currentPage < 1 || currentPage > 1000) {
+    throw new Error('AniList page must be between 1 and 1000.');
+  }
+  const perPage = 24;
+  const data = await requestAniList(SEARCH_QUERY, { search, page: currentPage, perPage }, fetchImpl);
+  const pageData = data?.Page || {};
+  const info = pageData.pageInfo || {};
+  return {
+    items: (pageData.media || []).map(mapAnime),
+    pageInfo: {
+      currentPage: Number(info.currentPage || currentPage),
+      lastPage: Number(info.lastPage || currentPage),
+      hasNextPage: Boolean(info.hasNextPage),
+      total: Number.isFinite(Number(info.total)) ? Number(info.total) : 0,
+      perPage: Number(info.perPage || perPage)
+    }
+  };
+}
+
+async function searchAnime(title, fetchImpl = fetch) {
+  const result = await searchAnimePage(title, 1, fetchImpl);
+  return result.items;
 }
 
 async function getAnimeDetails(anilistId, fetchImpl = fetch) {
@@ -135,4 +157,4 @@ function toAnimeSeriesRow(anime, id) {
   };
 }
 
-module.exports = { ANILIST_API, searchAnime, getAnimeDetails, mapAnime, toAnimeSeriesRow };
+module.exports = { ANILIST_API, searchAnime, searchAnimePage, getAnimeDetails, mapAnime, toAnimeSeriesRow };

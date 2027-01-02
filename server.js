@@ -217,9 +217,13 @@ app.get('/api/discover/anime', async (req, res, next) => {
     if (discoveryRate.size > 2000) {
       for (const [ip, item] of discoveryRate) if (now - item.startedAt >= 60_000) discoveryRate.delete(ip);
     }
-    const matches = await anilistMetadata.searchAnime(query);
+    const page = Number(req.query.page || 1);
+    if (!Number.isSafeInteger(page) || page < 1 || page > 1000) {
+      return res.status(400).json({ error: 'Page must be a number between 1 and 1000.' });
+    }
+    const result = await anilistMetadata.searchAnimePage(query, page);
     res.set('Cache-Control', 'public, max-age=180');
-    res.json(matches.slice(0, 24));
+    res.json(result);
   } catch (error) { next(error); }
 });
 
