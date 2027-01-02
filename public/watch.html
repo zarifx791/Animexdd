@@ -52,7 +52,7 @@ const esc=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const params=new URLSearchParams(location.search),animeId=params.get('id'),episodeId=params.get('ep');let anime=null,eps=[],current=0,listPage=0,listQuery='';
 function thumbFor(e,i){const shots=anime?.screenshots||[];return e.thumbnailUrl||shots[i%Math.max(shots.length,1)]||anime?.poster||''}
 
-let playbackGeneration=0,activeHls=null,activeDash=null,activeVideo=null,progressSaveTimer=null;
+let playbackGeneration=0,activeHls=null,activeDash=null,activeVideo=null,activeEpisodeId='',progressSaveTimer=null;
 const playerLibraryPromises=new Map();
 function setPlayerStatus(message,sourceUrl=''){
  const status=document.getElementById('playerStatus');if(!status)return;
@@ -76,9 +76,9 @@ function detectPlaybackKind(url,requestedMode){
 }
 function progressKey(episode){return 'miraanime-progress-'+animeId+'-'+episode.id;}
 function setVideoToolsEnabled(enabled){for(const id of ['seekBack','seekForward','playbackSpeed'])document.getElementById(id).disabled=!enabled;}
-function savePlaybackProgress(){if(!activeVideo||!Number.isFinite(activeVideo.currentTime)||activeVideo.currentTime<5)return;try{localStorage.setItem(progressKey(eps[current]),String(activeVideo.currentTime));}catch(_){}}
+function savePlaybackProgress(){if(!activeVideo||!activeEpisodeId||!Number.isFinite(activeVideo.currentTime)||activeVideo.currentTime<5)return;try{localStorage.setItem('miraanime-progress-'+animeId+'-'+activeEpisodeId,String(activeVideo.currentTime));}catch(_){}}
 function cleanupActivePlayer(){
- if(progressSaveTimer){clearInterval(progressSaveTimer);progressSaveTimer=null;}savePlaybackProgress();activeVideo=null;setVideoToolsEnabled(false);
+ if(progressSaveTimer){clearInterval(progressSaveTimer);progressSaveTimer=null;}savePlaybackProgress();activeVideo=null;activeEpisodeId='';setVideoToolsEnabled(false);
  if(activeHls){try{activeHls.destroy();}catch(_){}activeHls=null;}
  if(activeDash){try{activeDash.reset();}catch(_){}activeDash=null;}
 }
@@ -94,12 +94,12 @@ async function mountUniversalPlayer(episode){
  if(parsed.protocol!=='https:'||parsed.username||parsed.password){showPlayerFailure('Only public HTTPS video and embed URLs are supported.','');return;}
  const kind=detectPlaybackKind(url,episode.videoMode);
  if(kind==='embed'){
-  const frame=document.createElement('iframe');frame.title=episode.title||'Episode player';frame.src=parsed.href;
+  setVideoToolsEnabled(false);const frame=document.createElement('iframe');frame.title=episode.title||'Episode player';frame.src=parsed.href;
   frame.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';frame.allowFullscreen=true;
   frame.loading='lazy';frame.referrerPolicy='strict-origin-when-cross-origin';screen.appendChild(frame);
   setPlayerStatus('Official embedded player loaded. Press play inside the player; a loaded frame does not guarantee playback.');return;
  }
- const video=document.createElement('video');activeVideo=video;video.controls=true;video.playsInline=true;video.preload='metadata';video.setAttribute('aria-label',episode.title||'Episode video');screen.appendChild(video);setVideoToolsEnabled(true);document.getElementById('playbackSpeed').value='1';
+ const video=document.createElement('video');activeVideo=video;activeEpisodeId=episode.id;video.controls=true;video.playsInline=true;video.preload='metadata';video.setAttribute('aria-label',episode.title||'Episode video');screen.appendChild(video);setVideoToolsEnabled(true);document.getElementById('playbackSpeed').value='1';
  try{const saved=Number(localStorage.getItem(progressKey(episode)));if(Number.isFinite(saved)&&saved>10){video.addEventListener('loadedmetadata',()=>{if(generation!==playbackGeneration)return;const resumeAt=Math.min(saved,Math.max(0,(video.duration||saved)-12));if(resumeAt>8){video.currentTime=resumeAt;setPlayerStatus('Resumed from '+Math.floor(resumeAt/60)+':'+String(Math.floor(resumeAt%60)).padStart(2,'0')+'.');}},{once:true});}}catch(_){}
  progressSaveTimer=setInterval(()=>{if(generation===playbackGeneration)savePlaybackProgress();},5000);
  video.addEventListener('loadedmetadata',()=>{if(generation===playbackGeneration)setPlayerStatus('Video ready. Press play to start.');},{once:true});
