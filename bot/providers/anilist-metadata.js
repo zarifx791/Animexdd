@@ -12,6 +12,14 @@ const SEARCH_QUERY = `query ($search: String) {
       format
       status
       description(asHtml: false)
+      bannerImage
+      trailer { id site thumbnail }
+      startDate { year month day }
+      season
+      duration
+      averageScore
+      countryOfOrigin
+      source
       coverImage { extraLarge large }
       genres
       studios(isMain: true) { nodes { name } }
@@ -31,6 +39,14 @@ const DETAIL_QUERY = `query ($id: Int) {
     format
     status
     description(asHtml: false)
+    bannerImage
+    trailer { id site thumbnail }
+    startDate { year month day }
+    season
+    duration
+    averageScore
+    countryOfOrigin
+    source
     coverImage { extraLarge large }
     genres
     studios(isMain: true) { nodes { name } }
@@ -60,6 +76,15 @@ function mapAnime(item) {
     format: cleanText(item.format || '', 40),
     status: cleanText(item.status || '', 40),
     overview: cleanText(item.description || '', 3000),
+    banner: typeof item.bannerImage === 'string' && item.bannerImage.startsWith('https://') ? item.bannerImage : '',
+    trailer: item.trailer && item.trailer.site === 'youtube' && /^[a-zA-Z0-9_-]{6,20}$/.test(String(item.trailer.id || ''))
+      ? { site: 'youtube', id: String(item.trailer.id), thumbnail: typeof item.trailer.thumbnail === 'string' && item.trailer.thumbnail.startsWith('https://') ? item.trailer.thumbnail : '' } : null,
+    season: cleanText(item.season || '', 20),
+    duration: item.duration != null ? Number(item.duration) : null,
+    score: item.averageScore != null ? Number(item.averageScore) : null,
+    country: cleanText(item.countryOfOrigin || '', 8),
+    source: cleanText(item.source || '', 50),
+    startDate: item.startDate?.year ? [item.startDate.year, item.startDate.month, item.startDate.day].filter(Boolean).join('-') : '',
     poster: [item.coverImage?.extraLarge, item.coverImage?.large].find(value => typeof value === 'string' && value.startsWith('https://')) || '',
     genre: (item.genres || []).map(x => cleanText(x, 40)).filter(Boolean).join(', ').slice(0, 300),
     studio: (item.studios?.nodes || []).map(x => cleanText(x.name, 100)).filter(Boolean).join(', ').slice(0, 160),
