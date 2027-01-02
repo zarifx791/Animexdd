@@ -55,7 +55,7 @@ function thumbFor(e,i){const shots=anime?.screenshots||[];return e.thumbnailUrl|
 
 let playbackGeneration=0,activeHls=null,activeDash=null,selectedPlayer='source';
 const playerChoice=document.getElementById('playerChoice'),playerHelp=document.getElementById('playerHelp');
-function apiPlayerUrl(){const p=new URLSearchParams(location.search);const id=String(p.get('tmdb')||'').trim();const season=Number(p.get('season'));const number=Number(p.get('number'));if(!/^(\\d+|tt\\d+)$/.test(id)||!Number.isInteger(season)||season<1||!Number.isInteger(number)||number<1)return '';return 'https://apiplayertv.com/embed/tv/'+encodeURIComponent(id)+'/'+season+'/'+number;}
+function apiPlayerUrl(){const id=String(params.get('tmdb')||'').trim();const season=Number(params.get('season'));const number=Number(params.get('number'));if(!/^(\d+|tt\d+)$/.test(id)||!Number.isInteger(season)||season<1||!Number.isInteger(number)||number<1)return '';return 'https://apiplayertv.com/embed/tv/'+encodeURIComponent(id)+'/'+season+'/'+number;}
 function updatePlayerOptions(){const api=playerChoice.querySelector('option[value="apiplayer"]');const ok=Boolean(apiPlayerUrl());api.disabled=!ok;playerHelp.textContent=ok?'APIPlayerTV mapping is present. If playback fails, try another authorized player/source.':'If a video or file is unavailable, try another authorized player/source. APIPlayerTV needs a verified TMDB/IMDb ID, season and episode mapping.';}
 playerChoice.addEventListener('change',()=>{selectedPlayer=playerChoice.value;const e=eps[current];if(e)void mountUniversalPlayer(e);});
 const playerLibraryPromises=new Map();
