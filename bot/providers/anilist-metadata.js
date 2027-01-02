@@ -3,7 +3,7 @@
 const ANILIST_API = 'https://graphql.anilist.co';
 
 const SEARCH_QUERY = `query ($search: String) {
-  Page(page: 1, perPage: 5) {
+  Page(page: 1, perPage: 24) {
     media(search: $search, type: ANIME, isAdult: false, sort: SEARCH_MATCH) {
       id
       title { english romaji native }
