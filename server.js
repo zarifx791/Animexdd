@@ -158,11 +158,23 @@ async function getAnimeRows() {
   const rows = data || [];
   const { data: settings, error: settingsError } = await supabase.from('anime_home_settings')
     .select('auto_enabled').eq('id', 'home').maybeSingle();
-  if (settingsError) throw settingsError;
+  if (settingsError) {
+    if (['42P01', 'PGRST205'].includes(settingsError.code)) {
+      console.warn('Homepage trending migration is not applied; using normal catalogue order.');
+      return rows;
+    }
+    throw settingsError;
+  }
   if (!settings?.auto_enabled) return rows;
   const { data: ranking, error: rankingError } = await supabase.from('anime_home_ranking')
     .select('series_id,rank').order('rank', { ascending: true });
-  if (rankingError) throw rankingError;
+  if (rankingError) {
+    if (['42P01', 'PGRST205'].includes(rankingError.code)) {
+      console.warn('Homepage trending ranking table is unavailable; using normal catalogue order.');
+      return rows;
+    }
+    throw rankingError;
+  }
   const rankById = new Map((ranking || []).map(item => [item.series_id, Number(item.rank)]));
   return rows.sort((a, b) => {
     const ar = rankById.get(a.id);
