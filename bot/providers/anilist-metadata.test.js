@@ -63,3 +63,29 @@ test('getAnimeDetails validates the ID and maps a single result', async () => {
 test('rejects metadata without a usable poster when creating a series row', () => {
   assert.throws(() => metadata.toAnimeSeriesRow({ title: 'No Poster', poster: '' }, 'anime_test'), /title and poster/);
 });
+
+
+test('searchAnimePage requests the chosen page and returns AniList page metadata', async () => {
+  const capture = {};
+  const fetchImpl = mockFetch({
+    data: {
+      Page: {
+        pageInfo: { currentPage: 3, lastPage: 7, hasNextPage: true, total: 151, perPage: 24 },
+        media: [fixture]
+      }
+    }
+  }, capture);
+  const result = await metadata.searchAnimePage('Example Anime', 3, fetchImpl);
+  assert.equal(capture.body.variables.search, 'Example Anime');
+  assert.equal(capture.body.variables.page, 3);
+  assert.equal(capture.body.variables.perPage, 24);
+  assert.match(capture.body.query, /pageInfo \{ currentPage lastPage hasNextPage total perPage \}/);
+  assert.equal(result.items.length, 1);
+  assert.equal(result.pageInfo.currentPage, 3);
+  assert.equal(result.pageInfo.total, 151);
+  assert.equal(result.pageInfo.hasNextPage, true);
+});
+
+test('searchAnimePage rejects invalid page numbers', async () => {
+  await assert.rejects(() => metadata.searchAnimePage('Example Anime', 0, async () => { throw new Error('must not fetch'); }), /between 1 and 1000/);
+});
