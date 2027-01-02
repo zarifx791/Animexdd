@@ -6,6 +6,7 @@ const anilist = require('./providers/anilist-metadata');
 const youtubeOfficial = require('./providers/youtube-official');
 const linkChecker = require('./link-checker');
 const affiliateManager = require('./affiliate-manager');
+const playerCatalog = require('./player-catalog');
 
 const token = process.env.TELEGRAM_BOT_TOKEN;
 const allowedIds = new Set(String(process.env.TELEGRAM_ADMIN_IDS || '').split(',').map(x => x.trim()).filter(Boolean));
@@ -39,7 +40,8 @@ function keyboard(lang) {
     [{ text: bn ? '➕ Anime যোগ করুন' : '➕ Add anime' }, { text: bn ? '🔎 Anime খুঁজুন' : '🔎 Find anime' }],
     [{ text: '📋 Review' }, { text: '🔍 Link Check' }],
     [{ text: '📊 Status' }],
-    [{ text: '📡 Providers' }, { text: '🇧🇩 বাংলা' }, { text: '🇬🇧 English' }],
+    [{ text: '📡 Providers' }, { text: '🎛 Players' }],
+    [{ text: '🇧🇩 বাংলা' }, { text: '🇬🇧 English' }],
     [{ text: '📖 Guide' }],
     [{ text: bn ? '❔ সাহায্য' : '❔ Help' }],
     [{ text: bn ? '❌ বাতিল' : '❌ Cancel' }]
@@ -52,14 +54,14 @@ async function sendGuide(chatId, lang) {
     '➕ Anime যোগ করার নিয়ম\n১) “➕ Anime যোগ করুন” চাপো।\n২) Anime-এর নাম পাঠাও।\n৩) Automatic, Manual বা Both বেছে নাও।\n• Automatic: চালু ও অনুমোদিত Provider-এ খোঁজে।\n• Manual: অনুমোদিত Provider-এর HTTPS URL দিতে হয়।\n• Both: দুই পদ্ধতি ব্যবহার করে।',
     '🔎 Anime খুঁজুন\n“🔎 Anime খুঁজুন” চাপো, তারপর নাম পাঠাও। Bot AniList থেকে poster ও তথ্য দেখাবে। পছন্দ হলে দেখানো AniList ID দিয়ে /createanime ID পাঠিয়ে Anime page তৈরি করো। শুধু search করলেই page তৈরি হয় না।',
     '📋 Review ও Batch Publish\n/review JOB_ID — pending candidate দেখো।\n/approve CANDIDATE_ID — একটি candidate approve করে।\n/approve-batch JOB_ID — eligible batch-এর preview দেখায়।\n/approve-batch JOB_ID CONFIRM — যাচাই করা batch approve করে।\n/publish-batch JOB_ID SERIES_ID — approved episode একসঙ্গে publish করে।\nশুধু অনুমতিপ্রাপ্ত source ও সঠিক episode numbering নিশ্চিত হওয়ার পর CONFIRM দেবে।',
-    '🔍 Link Check\n“🔍 Link Check” চাপো বা /checklinks পাঠাও। Bot প্রতি বার সর্বোচ্চ ৩০টি published link check করবে। Reachable মানে শুধু server response পাওয়া গেছে; player চলছে কি না নিশ্চিত নয়। CAPTCHA/Cloudflare/403 এলে নিজের browser-এ manually verify করতে হবে।\n\n📊 Status, Provider ও Job control\n“📊 Status” বা /status দিয়ে job-এর অবস্থা দেখো।\n“📡 Providers” বা /providers দিয়ে configured provider দেখো।\n/pause JOB_ID — job থামাও।\n/resume JOB_ID — paused job চালাও।\n/cancel JOB_ID — job cancel করো।',
+    '🔍 Link Check\n“🔍 Link Check” চাপো বা /checklinks পাঠাও। Bot প্রতি বার সর্বোচ্চ ৩০টি published link check করবে। Reachable মানে শুধু server response পাওয়া গেছে; player চলছে কি না নিশ্চিত নয়। CAPTCHA/Cloudflare/403 এলে নিজের browser-এ manually verify করতে হবে।\n\n🎛 Player Manager\n“🎛 Players” চাপো বা /players পাঠাও। AnimeEmbed হলো main, Mira Web Player হলো backup; Evox APK review না হওয়া পর্যন্ত pending থাকবে।\n\n📊 Status, Provider ও Job control\n“📊 Status” বা /status দিয়ে job-এর অবস্থা দেখো।\n“📡 Providers” বা /providers দিয়ে configured provider দেখো।\n/pause JOB_ID — job থামাও।\n/resume JOB_ID — paused job চালাও।\n/cancel JOB_ID — job cancel করো।',
     '🆘 দরকারি কমান্ড\n/start — Main menu\n/guide — এই Guide\n/help — Help/menu\n/myid — Telegram ID দেখায়\nকোনো সমস্যা হলে job ID ও error message রেখে Admin-কে জানাও। শুধু permission-confirmed ও অনুমোদিত source ব্যবহার করো।'
   ] : [
     '📖 MiraAnime Smart Uploader — Quick Guide\n\nUse this bot to search anime, create episode-discovery jobs with approved providers, and review candidates. This is a private admin bot.',
     '➕ Add anime\n1) Tap “➕ Add anime”.\n2) Send the anime title.\n3) Choose Automatic, Manual, or Both.\n• Automatic: searches enabled, approved providers.\n• Manual: requires an HTTPS URL from an approved provider.\n• Both: uses both methods.',
     '🔎 Find anime\nTap “🔎 Find anime” and send a title. The bot shows AniList posters and details. To create a page, use the displayed AniList ID: /createanime ID. Searching alone does not create a page.',
     '📋 Review and batch publishing\n/review JOB_ID — view pending candidates.\n/approve CANDIDATE_ID — approve one candidate.\n/approve-batch JOB_ID — preview eligible candidates.\n/approve-batch JOB_ID CONFIRM — approve the checked batch.\n/publish-batch JOB_ID SERIES_ID — publish approved episodes in a batch.\nOnly confirm after checking source permission and episode numbering.',
-    '🔍 Link Check\nTap “🔍 Link Check” or send /checklinks. Each manual run checks up to 30 published links. Reachable means the server responded; it does not guarantee player playback. CAPTCHA/Cloudflare/403 challenges require manual browser verification.\n\n📊 Status, providers, and job controls\nUse “📊 Status” or /status to inspect jobs.\nUse “📡 Providers” or /providers to view configured providers.\n/pause JOB_ID\n/resume JOB_ID\n/cancel JOB_ID',
+    '🔍 Link Check\nTap “🔍 Link Check” or send /checklinks. Each manual run checks up to 30 published links. Reachable means the server responded; it does not guarantee player playback. CAPTCHA/Cloudflare/403 challenges require manual browser verification.\n\n🎛 Player Manager\nUse “🎛 Players” or /players to see player status. AnimeEmbed is primary, Mira Web Player is backup, and Evox stays pending until APK review.\n\n📊 Status, providers, and job controls\nUse “📊 Status” or /status to inspect jobs.\nUse “📡 Providers” or /providers to view configured providers.\n/pause JOB_ID\n/resume JOB_ID\n/cancel JOB_ID',
     '🆘 Useful commands\n/start — Main menu\n/guide — This guide\n/help — Help/menu\n/myid — Show your Telegram ID\nIf something fails, keep the Job ID and error message for the admin. Use only permission-confirmed, authorized sources.'
   ];
   for (const page of pages) await send(chatId, page);
@@ -109,6 +111,7 @@ const BOT_COMMANDS = [
   { command: 'publish_batch', description: 'Publish approved candidates to an anime page' },
   { command: 'reject', description: 'Reject one candidate' },
   { command: 'providers', description: 'Show configured providers' },
+  { command: 'players', description: 'Show MiraAnime player integration status' },
   { command: 'checklinks', description: 'Check a batch of published episode links' },
   { command: 'findanime', description: 'Search AniList and preview anime details' },
   { command: 'createanime', description: 'Create an anime page from AniList ID' },
@@ -280,6 +283,10 @@ async function createJob(chatId, actorId, title, scope, season, sourceMode, manu
   return send(chatId, 'Job created!\nID: ' + id + '\nAnime: ' + animeTitle + '\nScope: ' +
     (scope === 'season' ? 'Season ' + season : 'Full anime') +
     '\nSource: ' + sourceMode + '\nMode: Approval (safe preview)\n\nDiscovery will only use configured, authorized providers.');
+}
+
+async function listPlayers(chatId) {
+  return send(chatId, playerCatalog.formatPlayerStatus());
 }
 
 async function listProviders(chatId) {
@@ -728,6 +735,7 @@ async function handle(message) {
       return send(chatId, 'Could not load status. Please try /status again.');
     }
   }
+  if (txt === '🎛 Players') return listPlayers(chatId);
   if (txt === '📡 Providers') {
     try { return await listProviders(chatId); }
     catch (error) {
@@ -774,6 +782,7 @@ async function handle(message) {
       return await createJob(chatId, actorId, parts[0], 'full_anime', null, command === '/both' ? 'both' : 'manual', parts[1].trim());
     }
     if (command === '/providers') return await listProviders(chatId);
+    if (command === '/players') return await listPlayers(chatId);
     if (command === '/checklinks') return await checkLinksNow(chatId, actorId);
     if (command === '/review') return await reviewQueue(chatId, args[0]);
     if (command === '/approve-batch') return await approveBatch(chatId, actorId, args[0], args[1]);
